@@ -228,6 +228,9 @@ const EventDetail = () => {
     designation: '',
   });
   const [adminActivateErrors, setAdminActivateErrors] = useState({});
+  const [adminActivateSchema, setAdminActivateSchema] = useState(null);
+  const [adminActivateSchemaLoading, setAdminActivateSchemaLoading] = useState(false);
+  const [adminDynamicAnswers, setAdminDynamicAnswers] = useState({});
 
   const checkIsNoQr = (p) => {
     if (!p) return false;
@@ -1078,7 +1081,7 @@ const EventDetail = () => {
     }
   };
 
-  const handleOpenAdminActivate = (pass) => {
+  const handleOpenAdminActivate = async (pass) => {
     setAdminActivatePass(pass);
     setAdminActivateForm({
       fullName: '',
@@ -1092,6 +1095,24 @@ const EventDetail = () => {
       designation: '',
     });
     setAdminActivateErrors({});
+    setAdminDynamicAnswers({});
+    setAdminActivateSchema(pass?.formSchema || null);
+
+    const tokenToValidate = pass?.passNumber || pass?.rawToken;
+    if (tokenToValidate) {
+      setAdminActivateSchemaLoading(true);
+      try {
+        const res = await passService.validatePass(tokenToValidate);
+        const data = res?.data || res;
+        if (data?.formSchema) {
+          setAdminActivateSchema(data.formSchema);
+        }
+      } catch (err) {
+        console.warn('Could not fetch form schema for pass:', err);
+      } finally {
+        setAdminActivateSchemaLoading(false);
+      }
+    }
   };
 
   const handleAdminActivateFormChange = (e) => {
@@ -1123,6 +1144,9 @@ const EventDetail = () => {
         : adminActivatePass.category?.name || adminActivatePass.categoryCode || adminActivatePass.categoryName || ''
     ).toUpperCase();
     const isStudent = passCat === 'STUDENT';
+    const hasCustomSchema = Boolean(
+      adminActivateSchema?.fields && adminActivateSchema.fields.length > 0
+    );
 
     const errors = {};
     if (!adminActivateForm.fullName.trim()) {
@@ -1141,7 +1165,26 @@ const EventDetail = () => {
         errors.mobileNumber = 'Please enter a valid 10-digit mobile number';
       }
     }
-    if (isStudent) {
+
+    if (hasCustomSchema) {
+      adminActivateSchema.fields.forEach((field) => {
+        const key = (field.fieldKey || '').toLowerCase();
+        if (['fullname', 'name', 'email', 'mobilenumber', 'phone', 'contactnumber'].includes(key)) {
+          return;
+        }
+        if (field.required && field.visible !== false) {
+          const val =
+            adminDynamicAnswers[field.fieldKey] !== undefined &&
+            adminDynamicAnswers[field.fieldKey] !== null &&
+            adminDynamicAnswers[field.fieldKey] !== ''
+              ? adminDynamicAnswers[field.fieldKey]
+              : adminActivateForm[field.fieldKey];
+          if (val === undefined || val === null || val === '') {
+            errors[field.fieldKey] = `${field.label} is required`;
+          }
+        }
+      });
+    } else if (isStudent) {
       if (!adminActivateForm.college.trim()) {
         errors.college = 'College or institution name is required';
       }
@@ -1157,14 +1200,23 @@ const EventDetail = () => {
 
     setAdminActivating(true);
     try {
-      const effectiveCollege = isStudent ? adminActivateForm.college.trim() : '';
-      const effectiveCourse = isStudent ? adminActivateForm.course.trim() : '';
-      const effectiveYearSemester = isStudent ? adminActivateForm.yearSemester.trim() : '';
-      const effectiveStudentId = isStudent ? adminActivateForm.studentId.trim() : '';
-      const effectiveOrganization = adminActivateForm.organization.trim() || (isStudent ? effectiveCollege : '');
-      const effectiveDesignation = adminActivateForm.designation.trim() || (isStudent ? 'Student' : '');
+      const effectiveCollege = isStudent
+        ? (adminActivateForm.college?.trim() || adminDynamicAnswers['college'] || adminDynamicAnswers['attendeeCollege'] || '')
+        : (adminDynamicAnswers['college'] || adminDynamicAnswers['attendeeCollege'] || '');
+      const effectiveCourse = isStudent
+        ? (adminActivateForm.course?.trim() || adminDynamicAnswers['course'] || adminDynamicAnswers['attendeeCourse'] || '')
+        : (adminDynamicAnswers['course'] || adminDynamicAnswers['attendeeCourse'] || '');
+      const effectiveYearSemester = isStudent
+        ? (adminActivateForm.yearSemester?.trim() || adminDynamicAnswers['yearSemester'] || adminDynamicAnswers['attendeeYearSemester'] || '')
+        : (adminDynamicAnswers['yearSemester'] || adminDynamicAnswers['attendeeYearSemester'] || '');
+      const effectiveStudentId = isStudent
+        ? (adminActivateForm.studentId?.trim() || adminDynamicAnswers['studentId'] || adminDynamicAnswers['attendeeStudentId'] || '')
+        : (adminDynamicAnswers['studentId'] || adminDynamicAnswers['attendeeStudentId'] || '');
+      const effectiveOrganization = adminActivateForm.organization?.trim() || adminDynamicAnswers['organization'] || (isStudent ? effectiveCollege : '');
+      const effectiveDesignation = adminActivateForm.designation?.trim() || adminDynamicAnswers['designation'] || (isStudent ? 'Student' : '');
 
       const mergedAnswers = {
+        ...adminDynamicAnswers,
         ...(effectiveCollege ? { college: effectiveCollege } : {}),
         ...(effectiveCourse ? { course: effectiveCourse } : {}),
         ...(effectiveYearSemester ? { yearSemester: effectiveYearSemester } : {}),
@@ -3589,6 +3641,9 @@ const EventDetail = () => {
             : adminActivatePass.category?.name || adminActivatePass.categoryCode || adminActivatePass.categoryName || ''
         ).toUpperCase();
         const isStudentPass = passCat === 'STUDENT';
+        const hasCustomSchema = Boolean(
+          adminActivateSchema?.fields && adminActivateSchema.fields.length > 0
+        );
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
@@ -3622,170 +3677,332 @@ const EventDetail = () => {
                   <strong className="font-mono">{adminActivatePass.passNumber}</strong> on their behalf.
                 </div>
 
-                {/* Full Name */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Full Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="fullName"
-                    value={adminActivateForm.fullName}
-                    onChange={handleAdminActivateFormChange}
-                    placeholder="Enter attendee full name"
-                    className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                      adminActivateErrors.fullName ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                    }`}
-                  />
-                  {adminActivateErrors.fullName && (
-                    <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.fullName}</p>
-                  )}
-                </div>
-
-                {/* Email & Mobile */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Email Address <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      name="email"
-                      value={adminActivateForm.email}
-                      onChange={handleAdminActivateFormChange}
-                      placeholder="attendee@example.com"
-                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                        adminActivateErrors.email ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                      }`}
-                    />
-                    {adminActivateErrors.email && (
-                      <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.email}</p>
-                    )}
+                {adminActivateSchemaLoading ? (
+                  <div className="py-8 flex flex-col items-center justify-center text-gray-500 gap-2">
+                    <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
+                    <span className="text-xs">Loading category form fields...</span>
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Mobile Number <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      name="mobileNumber"
-                      value={adminActivateForm.mobileNumber}
-                      onChange={handleAdminActivateFormChange}
-                      placeholder="10-digit mobile number"
-                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                        adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                      }`}
-                    />
-                    {adminActivateErrors.mobileNumber && (
-                      <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.mobileNumber}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Student-specific fields or Organization/Designation */}
-                {isStudentPass ? (
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">
-                          College / Institution <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          name="college"
-                          value={adminActivateForm.college}
-                          onChange={handleAdminActivateFormChange}
-                          placeholder="e.g. ABC Engineering College"
-                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                            adminActivateErrors.college ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                          }`}
-                        />
-                        {adminActivateErrors.college && (
-                          <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.college}</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">
-                          Course / Program <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          name="course"
-                          value={adminActivateForm.course}
-                          onChange={handleAdminActivateFormChange}
-                          placeholder="e.g. B.Tech CSE"
-                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                            adminActivateErrors.course ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                          }`}
-                        />
-                        {adminActivateErrors.course && (
-                          <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.course}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">
-                          Year / Semester
-                        </label>
-                        <input
-                          type="text"
-                          name="yearSemester"
-                          value={adminActivateForm.yearSemester}
-                          onChange={handleAdminActivateFormChange}
-                          placeholder="e.g. 3rd Year / Sem 6"
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">
-                          Student ID / Roll No.
-                        </label>
-                        <input
-                          type="text"
-                          name="studentId"
-                          value={adminActivateForm.studentId}
-                          onChange={handleAdminActivateFormChange}
-                          placeholder="e.g. STU2026001"
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <>
+                    {/* Full Name */}
                     <div>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Organization / Company
+                        Full Name <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
-                        name="organization"
-                        value={adminActivateForm.organization}
+                        name="fullName"
+                        value={adminActivateForm.fullName}
                         onChange={handleAdminActivateFormChange}
-                        placeholder="Optional"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        disabled={adminActivating}
+                        placeholder="Enter attendee full name"
+                        className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                          adminActivateErrors.fullName ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                        }`}
                       />
+                      {adminActivateErrors.fullName && (
+                        <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.fullName}</p>
+                      )}
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Designation / Role
-                      </label>
-                      <input
-                        type="text"
-                        name="designation"
-                        value={adminActivateForm.designation}
-                        onChange={handleAdminActivateFormChange}
-                        placeholder="Optional"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                      />
+                    {/* Email & Mobile */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          Email Address <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="email"
+                          name="email"
+                          value={adminActivateForm.email}
+                          onChange={handleAdminActivateFormChange}
+                          disabled={adminActivating}
+                          placeholder="attendee@example.com"
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                            adminActivateErrors.email ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                          }`}
+                        />
+                        {adminActivateErrors.email && (
+                          <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.email}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          Mobile Number <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="tel"
+                          name="mobileNumber"
+                          value={adminActivateForm.mobileNumber}
+                          onChange={handleAdminActivateFormChange}
+                          disabled={adminActivating}
+                          placeholder="10-digit mobile number"
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                            adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                          }`}
+                        />
+                        {adminActivateErrors.mobileNumber && (
+                          <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.mobileNumber}</p>
+                        )}
+                      </div>
                     </div>
-                  </div>
+
+                    {/* Dynamic Form Builder Fields or Default Category Fields */}
+                    {hasCustomSchema ? (
+                      <div className="space-y-3 pt-2 border-t border-gray-100">
+                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                          Additional Information
+                        </div>
+                        {adminActivateSchema.fields
+                          .filter((f) => {
+                            if (f.visible === false) return false;
+                            const key = (f.fieldKey || '').toLowerCase();
+                            return !['fullname', 'name', 'email', 'mobilenumber', 'phone', 'contactnumber'].includes(key);
+                          })
+                          .map((field) => (
+                            <div key={field.fieldKey} className="space-y-1">
+                              <label className="text-xs font-semibold text-gray-700 block">
+                                {field.label} {field.required && <span className="text-red-500">*</span>}
+                              </label>
+
+                              {['TEXT', 'EMAIL', 'PHONE', 'NUMBER'].includes(field.fieldType) ? (
+                                <input
+                                  type={
+                                    field.fieldType === 'NUMBER'
+                                      ? 'number'
+                                      : field.fieldType === 'EMAIL'
+                                        ? 'email'
+                                        : 'text'
+                                  }
+                                  placeholder={field.placeholder || ''}
+                                  value={adminDynamicAnswers[field.fieldKey] || ''}
+                                  onChange={(e) => {
+                                    setAdminDynamicAnswers((prev) => ({
+                                      ...prev,
+                                      [field.fieldKey]: e.target.value,
+                                    }));
+                                    if (adminActivateErrors[field.fieldKey]) {
+                                      setAdminActivateErrors((prev) => ({ ...prev, [field.fieldKey]: null }));
+                                    }
+                                  }}
+                                  disabled={adminActivating}
+                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                                    adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                  }`}
+                                />
+                              ) : field.fieldType === 'TEXTAREA' ? (
+                                <textarea
+                                  rows="3"
+                                  placeholder={field.placeholder || ''}
+                                  value={adminDynamicAnswers[field.fieldKey] || ''}
+                                  onChange={(e) => {
+                                    setAdminDynamicAnswers((prev) => ({
+                                      ...prev,
+                                      [field.fieldKey]: e.target.value,
+                                    }));
+                                    if (adminActivateErrors[field.fieldKey]) {
+                                      setAdminActivateErrors((prev) => ({ ...prev, [field.fieldKey]: null }));
+                                    }
+                                  }}
+                                  disabled={adminActivating}
+                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                                    adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                  }`}
+                                />
+                              ) : field.fieldType === 'SELECT' ? (
+                                <select
+                                  value={adminDynamicAnswers[field.fieldKey] || ''}
+                                  onChange={(e) => {
+                                    setAdminDynamicAnswers((prev) => ({
+                                      ...prev,
+                                      [field.fieldKey]: e.target.value,
+                                    }));
+                                    if (adminActivateErrors[field.fieldKey]) {
+                                      setAdminActivateErrors((prev) => ({ ...prev, [field.fieldKey]: null }));
+                                    }
+                                  }}
+                                  disabled={adminActivating}
+                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                                    adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                  }`}
+                                >
+                                  <option value="">{field.placeholder || '-- Select an option --'}</option>
+                                  {field.options?.map((opt, oIdx) => (
+                                    <option key={oIdx} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : field.fieldType === 'RADIO' ? (
+                                <div className="space-y-1.5 pt-1">
+                                  {field.options?.map((opt, oIdx) => (
+                                    <label
+                                      key={oIdx}
+                                      className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer"
+                                    >
+                                      <input
+                                        type="radio"
+                                        name={`admin_${field.fieldKey}`}
+                                        value={opt}
+                                        checked={adminDynamicAnswers[field.fieldKey] === opt}
+                                        onChange={(e) => {
+                                          setAdminDynamicAnswers((prev) => ({
+                                            ...prev,
+                                            [field.fieldKey]: e.target.value,
+                                          }));
+                                          if (adminActivateErrors[field.fieldKey]) {
+                                            setAdminActivateErrors((prev) => ({ ...prev, [field.fieldKey]: null }));
+                                          }
+                                        }}
+                                        disabled={adminActivating}
+                                        className="text-emerald-600 focus:ring-emerald-500"
+                                      />
+                                      <span>{opt}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                              ) : field.fieldType === 'CHECKBOX' ? (
+                                <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer pt-1">
+                                  <input
+                                    type="checkbox"
+                                    checked={!!adminDynamicAnswers[field.fieldKey]}
+                                    onChange={(e) => {
+                                      setAdminDynamicAnswers((prev) => ({
+                                        ...prev,
+                                        [field.fieldKey]: e.target.checked,
+                                      }));
+                                      if (adminActivateErrors[field.fieldKey]) {
+                                        setAdminActivateErrors((prev) => ({ ...prev, [field.fieldKey]: null }));
+                                      }
+                                    }}
+                                    disabled={adminActivating}
+                                    className="rounded text-emerald-600 focus:ring-emerald-500"
+                                  />
+                                  <span>{field.placeholder || field.label}</span>
+                                </label>
+                              ) : null}
+
+                              {field.helpText && (
+                                <p className="text-[11px] text-gray-400">{field.helpText}</p>
+                              )}
+
+                              {adminActivateErrors[field.fieldKey] && (
+                                <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors[field.fieldKey]}</p>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    ) : isStudentPass ? (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1">
+                              College / Institution <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              name="college"
+                              value={adminActivateForm.college}
+                              onChange={handleAdminActivateFormChange}
+                              disabled={adminActivating}
+                              placeholder="e.g. ABC Engineering College"
+                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                                adminActivateErrors.college ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                              }`}
+                            />
+                            {adminActivateErrors.college && (
+                              <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.college}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1">
+                              Course / Program <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              name="course"
+                              value={adminActivateForm.course}
+                              onChange={handleAdminActivateFormChange}
+                              disabled={adminActivating}
+                              placeholder="e.g. B.Tech CSE"
+                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                                adminActivateErrors.course ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                              }`}
+                            />
+                            {adminActivateErrors.course && (
+                              <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.course}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1">
+                              Year / Semester
+                            </label>
+                            <input
+                              type="text"
+                              name="yearSemester"
+                              value={adminActivateForm.yearSemester}
+                              onChange={handleAdminActivateFormChange}
+                              disabled={adminActivating}
+                              placeholder="e.g. 3rd Year / Sem 6"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-gray-700 mb-1">
+                              Student ID / Roll No.
+                            </label>
+                            <input
+                              type="text"
+                              name="studentId"
+                              value={adminActivateForm.studentId}
+                              onChange={handleAdminActivateFormChange}
+                              disabled={adminActivating}
+                              placeholder="e.g. STU2026001"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                            Organization / Company
+                          </label>
+                          <input
+                            type="text"
+                            name="organization"
+                            value={adminActivateForm.organization}
+                            onChange={handleAdminActivateFormChange}
+                            disabled={adminActivating}
+                            placeholder="Optional"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                            Designation / Role
+                          </label>
+                          <input
+                            type="text"
+                            name="designation"
+                            value={adminActivateForm.designation}
+                            onChange={handleAdminActivateFormChange}
+                            disabled={adminActivating}
+                            placeholder="Optional"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {/* Footer Actions */}
@@ -3800,7 +4017,7 @@ const EventDetail = () => {
                   </button>
                   <button
                     type="submit"
-                    disabled={adminActivating}
+                    disabled={adminActivating || adminActivateSchemaLoading}
                     className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
                     {adminActivating ? (
