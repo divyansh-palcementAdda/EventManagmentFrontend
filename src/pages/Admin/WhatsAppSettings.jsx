@@ -69,6 +69,7 @@ const WhatsAppSettings = () => {
   const [logPageSize, setLogPageSize] = useState(10);
   const [logTotalPages, setLogTotalPages] = useState(0);
   const [logTotalElements, setLogTotalElements] = useState(0);
+  const [jumpToLogPage, setJumpToLogPage] = useState('');
 
   // Initial Fetch
   useEffect(() => {
@@ -861,8 +862,8 @@ const WhatsAppSettings = () => {
           </div>
 
           {/* Pagination Controls */}
-          {logTotalElements > 0 && (
-            <div className="flex items-center gap-1.5 self-center sm:self-auto">
+          {logTotalElements > 0 && logTotalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5 self-center sm:self-auto">
               <button
                 type="button"
                 disabled={logPage === 0 || logsLoading}
@@ -871,21 +872,48 @@ const WhatsAppSettings = () => {
               >
                 Previous
               </button>
-              {Array.from({ length: logTotalPages }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => fetchLogs(i)}
-                  disabled={logsLoading}
-                  className={`w-9 h-9 rounded-lg transition-all duration-200 text-xs font-bold shadow-sm ${
-                    logPage === i
-                      ? 'bg-gradient-to-br from-emerald-600 to-emerald-700 text-white border-emerald-600 shadow-md hover:from-emerald-700 hover:to-emerald-800 transform hover:scale-105'
-                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-gray-300 disabled:hover:text-gray-700'
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
+              {(() => {
+                const maxVisible = 3;
+                let startPage, endPage;
+
+                if (logTotalPages <= maxVisible) {
+                  startPage = 0;
+                  endPage = logTotalPages - 1;
+                } else {
+                  const half = Math.floor(maxVisible / 2);
+                  if (logPage <= half) {
+                    startPage = 0;
+                    endPage = maxVisible - 1;
+                  } else if (logPage >= logTotalPages - half - 1) {
+                    startPage = logTotalPages - maxVisible;
+                    endPage = logTotalPages - 1;
+                  } else {
+                    startPage = logPage - half;
+                    endPage = logPage + half;
+                  }
+                }
+
+                const visiblePages = [];
+                for (let i = startPage; i <= endPage; i++) {
+                  visiblePages.push(i);
+                }
+
+                return visiblePages.map((pageIndex) => (
+                  <button
+                    key={pageIndex}
+                    type="button"
+                    onClick={() => fetchLogs(pageIndex)}
+                    disabled={logsLoading}
+                    className={`w-9 h-9 rounded-lg transition-all duration-200 text-xs font-bold shadow-sm ${
+                      logPage === pageIndex
+                        ? 'bg-gradient-to-br from-emerald-600 to-emerald-700 text-white border-emerald-600 shadow-md hover:from-emerald-700 hover:to-emerald-800 transform hover:scale-105'
+                        : 'bg-white text-gray-700 border border-gray-300 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-gray-300 disabled:hover:text-gray-700'
+                    }`}
+                  >
+                    {pageIndex + 1}
+                  </button>
+                ));
+              })()}
               <button
                 type="button"
                 disabled={logPage >= logTotalPages - 1 || logsLoading}
@@ -894,6 +922,45 @@ const WhatsAppSettings = () => {
               >
                 Next
               </button>
+              <div className="flex items-center gap-2 ml-2 pl-2 border-l border-gray-300">
+                <span className="text-xs text-gray-500 whitespace-nowrap">Go to page:</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={logTotalPages}
+                  value={jumpToLogPage}
+                  onChange={(e) => setJumpToLogPage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const pageNum = parseInt(jumpToLogPage);
+                      if (pageNum >= 1 && pageNum <= logTotalPages) {
+                        fetchLogs(pageNum - 1);
+                        setJumpToLogPage('');
+                      } else {
+                        toast.error(`Please enter a page number between 1 and ${logTotalPages}`);
+                      }
+                    }
+                  }}
+                  placeholder="Page"
+                  className="w-16 px-2 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 cursor-pointer hover:border-emerald-400 transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pageNum = parseInt(jumpToLogPage);
+                    if (pageNum >= 1 && pageNum <= logTotalPages) {
+                      fetchLogs(pageNum - 1);
+                      setJumpToLogPage('');
+                    } else {
+                      toast.error(`Please enter a page number between 1 and ${logTotalPages}`);
+                    }
+                  }}
+                  disabled={!jumpToLogPage || logsLoading}
+                  className="px-2 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm"
+                >
+                  Go
+                </button>
+              </div>
             </div>
           )}
         </div>
