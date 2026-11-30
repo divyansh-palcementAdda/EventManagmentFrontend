@@ -210,6 +210,9 @@ const EventDetail = () => {
   // Full Pass (Email Template) Modal
   const [activeFullPass, setActiveFullPass] = useState(null);
 
+  // Attendee Details Modal
+  const [selectedAttendeePass, setSelectedAttendeePass] = useState(null);
+
   const checkIsNoQr = (p) => {
     if (!p) return false;
     if (p.qrRequired === false) return true;
@@ -1193,6 +1196,7 @@ const EventDetail = () => {
   useScrollLock(!!activeFullPass);
   useScrollLock(!!passActionModalId);
   useScrollLock(isBulkFullPassModalOpen);
+  useScrollLock(!!selectedAttendeePass);
 
   if (loading) {
     return (
@@ -2446,12 +2450,17 @@ const EventDetail = () => {
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3">
                           {p.attendeeName ? (
-                            <div>
-                              <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none">{p.attendeeName}</div>
-                              <div className="text-[10px] sm:text-xs text-gray-500 truncate max-w-[120px] sm:max-w-none">{p.attendeeEmail}</div>
+                            <div
+                              className="cursor-pointer group"
+                              onClick={() => setSelectedAttendeePass(p)}
+                              title="Click to view attendee details"
+                            >
+                              <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none group-hover:text-purple-700 transition-colors">{p.attendeeName}</div>
+                              <div className="text-[10px] sm:text-xs text-gray-500 truncate max-w-[120px] sm:max-w-none group-hover:text-purple-500 transition-colors">{p.attendeeEmail}</div>
                               {p.attendeeMobileNumber && (
                                 <div className="text-[9px] sm:text-[10px] text-gray-400 hidden sm:block">{p.attendeeMobileNumber}</div>
                               )}
+                              <div className="text-[9px] text-purple-500 font-semibold opacity-0 group-hover:opacity-100 transition-opacity mt-0.5 hidden sm:block">View details →</div>
                             </div>
                           ) : (
                             <span className="text-[10px] sm:text-xs text-gray-400 italic">Unclaimed</span>
@@ -3223,6 +3232,202 @@ const EventDetail = () => {
         categoryCode={analyticsModalState.categoryCode}
         categoryName={analyticsModalState.categoryName}
       />
+
+      {/* ATTENDEE DETAILS MODAL */}
+      {selectedAttendeePass && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-100 overflow-hidden max-h-[90vh] overflow-y-auto">
+            {/* Header */}
+            <div className="p-4 bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white font-black text-lg shrink-0">
+                  {selectedAttendeePass.attendeeName?.charAt(0)?.toUpperCase() || '?'}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white leading-tight">Attendee Details</h3>
+                  <p className="text-xs text-purple-200 font-mono">{selectedAttendeePass.passNumber}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedAttendeePass(null)}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-5 space-y-4">
+              {/* Pass Info */}
+              <div className="bg-purple-50 rounded-xl border border-purple-100 p-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-purple-500 uppercase tracking-wider">Pass ID</p>
+                  <p className="font-mono font-black text-purple-800 text-sm">{selectedAttendeePass.passNumber}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] font-semibold text-purple-500 uppercase tracking-wider">Category</p>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                    {selectedAttendeePass.category || 'GENERAL'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Attendee Info Grid */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-purple-600" /> Attendee Information
+                </h4>
+
+                <div className="bg-gray-50 rounded-xl border border-gray-200 divide-y divide-gray-100">
+                  {/* Name */}
+                  <div className="flex items-start gap-3 p-3">
+                    <div className="w-7 h-7 rounded-lg bg-purple-100 flex items-center justify-center shrink-0 mt-0.5">
+                      <Users className="w-3.5 h-3.5 text-purple-600" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Full Name</p>
+                      <p className="text-sm font-bold text-gray-900 break-words">
+                        {selectedAttendeePass.attendeeName || '—'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Email */}
+                  {selectedAttendeePass.attendeeEmail && (
+                    <div className="flex items-start gap-3 p-3">
+                      <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0 mt-0.5">
+                        <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Email</p>
+                        <p className="text-sm text-gray-800 break-all">{selectedAttendeePass.attendeeEmail}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Mobile */}
+                  {selectedAttendeePass.attendeeMobileNumber && (
+                    <div className="flex items-start gap-3 p-3">
+                      <div className="w-7 h-7 rounded-lg bg-green-100 flex items-center justify-center shrink-0 mt-0.5">
+                        <Smartphone className="w-3.5 h-3.5 text-green-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Mobile</p>
+                        <p className="text-sm text-gray-800">{selectedAttendeePass.attendeeMobileNumber}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* College / Organization */}
+                  {selectedAttendeePass.collegeName && (
+                    <div className="flex items-start gap-3 p-3">
+                      <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
+                        <Shield className="w-3.5 h-3.5 text-amber-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">College / Organization</p>
+                        <p className="text-sm text-gray-800 break-words">{selectedAttendeePass.collegeName}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Allotted To */}
+                  {selectedAttendeePass.allottedTo && (
+                    <div className="flex items-start gap-3 p-3">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
+                        <Tags className="w-3.5 h-3.5 text-indigo-600" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Allotted To</p>
+                        <p className="text-sm text-gray-800">{selectedAttendeePass.allottedTo}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Status & Check-In Info */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <CheckCircle className="w-3.5 h-3.5 text-purple-600" /> Pass Status
+                </h4>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-gray-50 rounded-xl border border-gray-200 p-3 text-center">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Status</p>
+                    {getPassStatusBadge(selectedAttendeePass.status)}
+                  </div>
+                  <div className="bg-gray-50 rounded-xl border border-gray-200 p-3 text-center">
+                    <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Check-In</p>
+                    {selectedAttendeePass.checkedIn ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" /> Checked In
+                        {selectedAttendeePass.checkInCount > 1 ? ` (${selectedAttendeePass.checkInCount}x)` : ''}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200">
+                        <Clock className="w-3 h-3" /> Not Yet
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {selectedAttendeePass.checkedIn && selectedAttendeePass.lastCheckedInAt && (
+                  <div className="flex items-center gap-2 px-3 py-2 bg-emerald-50 rounded-lg border border-emerald-100 text-xs text-emerald-700">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Last checked in: <strong>{formatDateTime(selectedAttendeePass.lastCheckedInAt)}</strong></span>
+                  </div>
+                )}
+
+                {selectedAttendeePass.goodiesProvided !== undefined && (
+                  <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs ${selectedAttendeePass.goodiesProvided ? 'bg-purple-50 border-purple-200 text-purple-700' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
+                    <span>{selectedAttendeePass.goodiesProvided ? '🎁' : '⏳'}</span>
+                    <span>{selectedAttendeePass.goodiesProvided ? 'Goodies Provided' : 'Goodies Not Yet Provided'}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Valid Days */}
+              {selectedAttendeePass.validDays && selectedAttendeePass.validDays.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-purple-600" /> Valid Days
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedAttendeePass.validDays.map((d) => (
+                      <span
+                        key={d.id}
+                        className="bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-1 rounded-lg text-xs font-semibold"
+                        title={d.eventDate}
+                      >
+                        Day {d.dayNumber} {d.eventDate ? `— ${d.eventDate}` : ''}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Sequence */}
+              {selectedAttendeePass.sequenceNumber && (
+                <div className="flex items-center justify-between px-3 py-2.5 bg-gray-50 rounded-xl border border-gray-200 text-xs">
+                  <span className="text-gray-500 font-semibold uppercase tracking-wider">Sequence #</span>
+                  <span className="font-mono font-black text-gray-800">#{String(selectedAttendeePass.sequenceNumber).padStart(4, '0')}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 pb-5">
+              <button
+                type="button"
+                onClick={() => setSelectedAttendeePass(null)}
+                className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition text-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div >
   );
 };
