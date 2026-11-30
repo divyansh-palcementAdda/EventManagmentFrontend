@@ -213,6 +213,22 @@ const EventDetail = () => {
   // Attendee Details Modal
   const [selectedAttendeePass, setSelectedAttendeePass] = useState(null);
 
+  // Admin Activation Modal
+  const [adminActivatePass, setAdminActivatePass] = useState(null);
+  const [adminActivating, setAdminActivating] = useState(false);
+  const [adminActivateForm, setAdminActivateForm] = useState({
+    fullName: '',
+    email: '',
+    mobileNumber: '',
+    college: '',
+    course: '',
+    yearSemester: '',
+    studentId: '',
+    organization: '',
+    designation: '',
+  });
+  const [adminActivateErrors, setAdminActivateErrors] = useState({});
+
   const checkIsNoQr = (p) => {
     if (!p) return false;
     if (p.qrRequired === false) return true;
@@ -1062,6 +1078,130 @@ const EventDetail = () => {
     }
   };
 
+  const handleOpenAdminActivate = (pass) => {
+    setAdminActivatePass(pass);
+    setAdminActivateForm({
+      fullName: '',
+      email: '',
+      mobileNumber: '',
+      college: '',
+      course: '',
+      yearSemester: '',
+      studentId: '',
+      organization: '',
+      designation: '',
+    });
+    setAdminActivateErrors({});
+  };
+
+  const handleAdminActivateFormChange = (e) => {
+    const { name, value } = e.target;
+    if (name === 'mobileNumber') {
+      let clean = value.replace(/\D/g, '');
+      if (clean.length > 10 && clean.startsWith('91')) {
+        clean = clean.slice(2);
+      } else if (clean.length > 10 && clean.startsWith('0')) {
+        clean = clean.slice(1);
+      }
+      clean = clean.slice(0, 10);
+      setAdminActivateForm((prev) => ({ ...prev, mobileNumber: clean ? `+91${clean}` : '' }));
+    } else {
+      setAdminActivateForm((prev) => ({ ...prev, [name]: value }));
+    }
+    if (adminActivateErrors[name]) {
+      setAdminActivateErrors((prev) => ({ ...prev, [name]: null }));
+    }
+  };
+
+  const handleAdminActivateSubmit = async (e) => {
+    e.preventDefault();
+    if (!adminActivatePass) return;
+
+    const passCat = (
+      typeof adminActivatePass.category === 'string'
+        ? adminActivatePass.category
+        : adminActivatePass.category?.name || adminActivatePass.categoryCode || adminActivatePass.categoryName || ''
+    ).toUpperCase();
+    const isStudent = passCat === 'STUDENT';
+
+    const errors = {};
+    if (!adminActivateForm.fullName.trim()) {
+      errors.fullName = 'Full Name is required';
+    }
+    if (!adminActivateForm.email.trim()) {
+      errors.email = 'Email address is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminActivateForm.email.trim())) {
+      errors.email = 'Please enter a valid email address';
+    }
+    if (!adminActivateForm.mobileNumber.trim()) {
+      errors.mobileNumber = 'Mobile number is required';
+    } else {
+      const cleanDigits = adminActivateForm.mobileNumber.replace(/[^0-9]/g, '');
+      if (cleanDigits.length !== 12) {
+        errors.mobileNumber = 'Please enter a valid 10-digit mobile number';
+      }
+    }
+    if (isStudent) {
+      if (!adminActivateForm.college.trim()) {
+        errors.college = 'College or institution name is required';
+      }
+      if (!adminActivateForm.course.trim()) {
+        errors.course = 'Course or program name is required';
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setAdminActivateErrors(errors);
+      return;
+    }
+
+    setAdminActivating(true);
+    try {
+      const effectiveCollege = isStudent ? adminActivateForm.college.trim() : '';
+      const effectiveCourse = isStudent ? adminActivateForm.course.trim() : '';
+      const effectiveYearSemester = isStudent ? adminActivateForm.yearSemester.trim() : '';
+      const effectiveStudentId = isStudent ? adminActivateForm.studentId.trim() : '';
+      const effectiveOrganization = adminActivateForm.organization.trim() || (isStudent ? effectiveCollege : '');
+      const effectiveDesignation = adminActivateForm.designation.trim() || (isStudent ? 'Student' : '');
+
+      const mergedAnswers = {
+        ...(effectiveCollege ? { college: effectiveCollege } : {}),
+        ...(effectiveCourse ? { course: effectiveCourse } : {}),
+        ...(effectiveYearSemester ? { yearSemester: effectiveYearSemester } : {}),
+        ...(effectiveStudentId ? { studentId: effectiveStudentId } : {}),
+        ...(effectiveOrganization ? { organization: effectiveOrganization } : {}),
+        ...(effectiveDesignation ? { designation: effectiveDesignation } : {}),
+      };
+
+      const payload = {
+        rawToken: adminActivatePass.passNumber || adminActivatePass.rawToken,
+        eventId: event?.id || eventId,
+        attendeeFullName: adminActivateForm.fullName.trim(),
+        attendeeEmail: adminActivateForm.email.trim().toLowerCase(),
+        attendeeMobileNumber: adminActivateForm.mobileNumber.trim(),
+        verificationToken: null,
+        answers: Object.keys(mergedAnswers).length > 0 ? mergedAnswers : null,
+        attendeeCollege: effectiveCollege || null,
+        attendeeCourse: effectiveCourse || null,
+        attendeeYearSemester: effectiveYearSemester || null,
+        attendeeStudentId: effectiveStudentId || null,
+        attendeeOrganization: effectiveOrganization || null,
+        attendeeDesignation: effectiveDesignation || null,
+      };
+
+      await passService.activatePass(payload);
+      toast.success(`Pass ${adminActivatePass.passNumber} activated successfully!`);
+      setAdminActivatePass(null);
+      fetchPasses();
+      fetchPassStats();
+      fetchAllotmentsSummary();
+    } catch (err) {
+      toast.error(err?.message || 'Failed to activate pass');
+    } finally {
+      setAdminActivating(false);
+    }
+  };
+
   // Row selection helpers
   const selectedPassesList = useMemo(() => {
     return Object.values(selectedPassMap);
@@ -1197,6 +1337,7 @@ const EventDetail = () => {
   useScrollLock(!!passActionModalId);
   useScrollLock(isBulkFullPassModalOpen);
   useScrollLock(!!selectedAttendeePass);
+  useScrollLock(!!adminActivatePass);
 
   if (loading) {
     return (
@@ -2486,6 +2627,17 @@ const EventDetail = () => {
                           )}
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3 text-right space-x-0.5 sm:space-x-1.5 whitespace-nowrap">
+                          {p.status === 'NOT_ACTIVATED' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAdminActivate(p)}
+                              className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] sm:text-xs font-semibold transition"
+                              title="Activate Pass with Attendee Details"
+                            >
+                              <CheckCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Activate</span>
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => handleOpenValidityForSingle(p)}
@@ -3428,6 +3580,245 @@ const EventDetail = () => {
           </div>
         </div>
       )}
+
+      {/* ADMIN PASS ACTIVATION MODAL */}
+      {adminActivatePass && (() => {
+        const passCat = (
+          typeof adminActivatePass.category === 'string'
+            ? adminActivatePass.category
+            : adminActivatePass.category?.name || adminActivatePass.categoryCode || adminActivatePass.categoryName || ''
+        ).toUpperCase();
+        const isStudentPass = passCat === 'STUDENT';
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-gray-100 overflow-hidden max-h-[90vh] flex flex-col">
+              {/* Header */}
+              <div className="p-4 bg-gradient-to-r from-emerald-600 to-teal-600 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white shrink-0">
+                    <CheckCircle className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-white leading-tight truncate">Activate Pass (Admin)</h3>
+                    <p className="text-xs text-emerald-100 font-mono truncate">
+                      {adminActivatePass.passNumber} • {passCat || 'GENERAL'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdminActivatePass(null)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Form Body */}
+              <form onSubmit={handleAdminActivateSubmit} className="p-5 space-y-4 overflow-y-auto">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800">
+                  Fill in the attendee details below to activate pass{' '}
+                  <strong className="font-mono">{adminActivatePass.passNumber}</strong> on their behalf.
+                </div>
+
+                {/* Full Name */}
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="fullName"
+                    value={adminActivateForm.fullName}
+                    onChange={handleAdminActivateFormChange}
+                    placeholder="Enter attendee full name"
+                    className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                      adminActivateErrors.fullName ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                    }`}
+                  />
+                  {adminActivateErrors.fullName && (
+                    <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.fullName}</p>
+                  )}
+                </div>
+
+                {/* Email & Mobile */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Email Address <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      name="email"
+                      value={adminActivateForm.email}
+                      onChange={handleAdminActivateFormChange}
+                      placeholder="attendee@example.com"
+                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                        adminActivateErrors.email ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                      }`}
+                    />
+                    {adminActivateErrors.email && (
+                      <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.email}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Mobile Number <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      name="mobileNumber"
+                      value={adminActivateForm.mobileNumber}
+                      onChange={handleAdminActivateFormChange}
+                      placeholder="10-digit mobile number"
+                      className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                        adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                      }`}
+                    />
+                    {adminActivateErrors.mobileNumber && (
+                      <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.mobileNumber}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Student-specific fields or Organization/Designation */}
+                {isStudentPass ? (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          College / Institution <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          name="college"
+                          value={adminActivateForm.college}
+                          onChange={handleAdminActivateFormChange}
+                          placeholder="e.g. ABC Engineering College"
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                            adminActivateErrors.college ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                          }`}
+                        />
+                        {adminActivateErrors.college && (
+                          <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.college}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          Course / Program <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          name="course"
+                          value={adminActivateForm.course}
+                          onChange={handleAdminActivateFormChange}
+                          placeholder="e.g. B.Tech CSE"
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
+                            adminActivateErrors.course ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                          }`}
+                        />
+                        {adminActivateErrors.course && (
+                          <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.course}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          Year / Semester
+                        </label>
+                        <input
+                          type="text"
+                          name="yearSemester"
+                          value={adminActivateForm.yearSemester}
+                          onChange={handleAdminActivateFormChange}
+                          placeholder="e.g. 3rd Year / Sem 6"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          Student ID / Roll No.
+                        </label>
+                        <input
+                          type="text"
+                          name="studentId"
+                          value={adminActivateForm.studentId}
+                          onChange={handleAdminActivateFormChange}
+                          placeholder="e.g. STU2026001"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Organization / Company
+                      </label>
+                      <input
+                        type="text"
+                        name="organization"
+                        value={adminActivateForm.organization}
+                        onChange={handleAdminActivateFormChange}
+                        placeholder="Optional"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Designation / Role
+                      </label>
+                      <input
+                        type="text"
+                        name="designation"
+                        value={adminActivateForm.designation}
+                        onChange={handleAdminActivateFormChange}
+                        placeholder="Optional"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Footer Actions */}
+                <div className="pt-2 flex flex-col sm:flex-row justify-end gap-2 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => setAdminActivatePass(null)}
+                    disabled={adminActivating}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={adminActivating}
+                    className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  >
+                    {adminActivating ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Activating...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="w-3.5 h-3.5" /> Activate Pass
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </div >
   );
 };
