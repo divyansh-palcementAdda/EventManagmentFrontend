@@ -3731,17 +3731,24 @@ const EventDetail = () => {
                         <label className="block text-xs font-semibold text-gray-700 mb-1">
                           Mobile Number <span className="text-red-500">*</span>
                         </label>
-                        <input
-                          type="tel"
-                          name="mobileNumber"
-                          value={adminActivateForm.mobileNumber}
-                          onChange={handleAdminActivateFormChange}
-                          disabled={adminActivating}
-                          placeholder="10-digit mobile number"
-                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                            adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                        <div
+                          className={`flex items-center border rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 ${
+                            adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300 bg-white'
                           }`}
-                        />
+                        >
+                          <span className="px-3 py-2 bg-gray-50 border-r border-gray-200 text-gray-700 select-none text-sm font-semibold shrink-0">
+                            +91
+                          </span>
+                          <input
+                            type="tel"
+                            name="mobileNumber"
+                            value={adminActivateForm.mobileNumber ? adminActivateForm.mobileNumber.replace(/^\+91/, '') : ''}
+                            onChange={handleAdminActivateFormChange}
+                            disabled={adminActivating}
+                            placeholder="10-digit mobile number"
+                            className="w-full px-3 py-2 text-sm bg-transparent focus:outline-none"
+                          />
+                        </div>
                         {adminActivateErrors.mobileNumber && (
                           <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.mobileNumber}</p>
                         )}
