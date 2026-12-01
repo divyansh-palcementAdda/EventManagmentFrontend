@@ -132,12 +132,12 @@ const WhatsAppSettings = () => {
     }
   };
 
-  const fetchLogs = async (page = 0) => {
+  const fetchLogs = async (page = 0, pageSize = logPageSize) => {
     setLogsLoading(true);
     try {
       const params = {
         page,
-        size: logPageSize,
+        size: pageSize,
         sortBy: 'createdAt',
         sortDir: 'desc',
       };
@@ -859,8 +859,10 @@ const WhatsAppSettings = () => {
                 <select
                   value={logPageSize}
                   onChange={(e) => {
-                    setLogPageSize(parseInt(e.target.value));
+                    const newSize = parseInt(e.target.value, 10);
+                    setLogPageSize(newSize);
                     setLogPage(0);
+                    fetchLogs(0, newSize);
                   }}
                   className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 cursor-pointer hover:border-emerald-400 transition"
                 >

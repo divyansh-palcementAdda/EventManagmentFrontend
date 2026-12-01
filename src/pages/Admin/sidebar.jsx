@@ -61,7 +61,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { id: 'users', label: 'Users', icon: Users, color: '#7c3aed', route: '/admin/users', permission: 'USER' },
     { id: 'roles', label: 'Roles & Permissions', icon: Shield, color: '#f59e0b', route: '/admin/roles', permission: 'ROLE' },
     { id: 'whatsapp', label: 'WhatsApp Settings', icon: MessageSquare, color: '#10b981', route: '/admin/whatsapp', permission: 'WHATSAPP' },
-    { id: 'checkin-test', label: 'Check-In API Tester', icon: FlaskConical, color: '#9333ea', route: '/admin/checkin-test', permission: 'CHECKIN', action: 'SCAN' },
+    // { id: 'checkin-test', label: 'Check-In API Tester', icon: FlaskConical, color: '#9333ea', route: '/admin/checkin-test', permission: 'CHECKIN', action: 'SCAN' },
   ]
 
   // Filter menu items based on permissions
