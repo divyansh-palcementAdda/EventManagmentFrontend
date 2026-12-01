@@ -1,0 +1,17 @@
+{
+  "name": "EventPass Gate Check-In",
+  "short_name": "EventPass Scan",
+  "description": "Offline-first, high-performance event pass verification and check-in scanner.",
+  "start_url": "/checkin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080b12",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

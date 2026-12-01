@@ -46,8 +46,22 @@ export const PermissionProvider = ({ children }) => {
       setInitialized(true);
     } catch (err) {
       console.error('Failed to fetch permissions:', err);
+      const isNetworkOffline = (typeof navigator !== 'undefined' && navigator.onLine === false) || !err?.response;
+      if (isNetworkOffline) {
+        try {
+          const cached = sessionStorage.getItem('permissions');
+          if (cached) {
+            setPermissions(JSON.parse(cached));
+            setInitialized(true);
+            return;
+          }
+        } catch {
+          // Ignore malformed cached permissions
+        }
+      }
       setError(err.message || 'Failed to fetch permissions');
       setPermissions([]);
+      setInitialized(true);
     } finally {
       setLoading(false);
     }
