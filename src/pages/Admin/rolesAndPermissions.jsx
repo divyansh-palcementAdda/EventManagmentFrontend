@@ -441,13 +441,15 @@ const RolesAndPermissions = () => {
             <RefreshCw className={`w-4 h-4 ${loadingRoles || loadingPerms ? 'animate-spin' : ''}`} />
             Refresh
           </button>
-          <button
-            onClick={handleAddRole}
-            className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors text-sm font-semibold shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Add Role
-          </button>
+          {canCreate('ROLE') && (
+            <button
+              onClick={handleAddRole}
+              className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors text-sm font-semibold shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Add Role
+            </button>
+          )}
         </div>
       </div>
 
@@ -524,14 +526,16 @@ const RolesAndPermissions = () => {
                       </div>
 
                       <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => handleEditRole(role)}
-                          className="p-1 text-gray-400 hover:text-purple-600 rounded transition-colors"
-                          title="Edit Role Details"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        {!role.systemDefined && (
+                        {canUpdate('ROLE') && (
+                          <button
+                            onClick={() => handleEditRole(role)}
+                            className="p-1 text-gray-400 hover:text-purple-600 rounded transition-colors"
+                            title="Edit Role Details"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!role.systemDefined && canDelete('ROLE') && (
                           <button
                             onClick={() => handleDeleteRole(role)}
                             className="p-1 text-gray-400 hover:text-red-600 rounded transition-colors"
@@ -631,7 +635,7 @@ const RolesAndPermissions = () => {
                 </div>
 
                 {/* Bulk Select / Clear for Visible */}
-                {selectedRole.name !== 'SUPER_ADMIN' && (
+                {selectedRole.name !== 'SUPER_ADMIN' && canUpdate('ROLE') && (
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <button
                       onClick={handleSelectAllVisible}
@@ -707,7 +711,7 @@ const RolesAndPermissions = () => {
                             </span>
                           </div>
 
-                          {selectedRole.name !== 'SUPER_ADMIN' && (
+                          {selectedRole.name !== 'SUPER_ADMIN' && canUpdate('ROLE') && (
                             <button
                               onClick={() => handleToggleModulePermissions(perms)}
                               className="text-[11px] font-medium text-green-700 hover:text-green-900 transition-colors"
@@ -721,7 +725,7 @@ const RolesAndPermissions = () => {
                         <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white">
                           {perms.map((perm) => {
                             const isGranted = selectedPermissionIds.has(perm.id);
-                            const isImmutable = selectedRole.name === 'SUPER_ADMIN';
+                            const isImmutable = selectedRole.name === 'SUPER_ADMIN' || !canUpdate('ROLE');
 
                             return (
                               <div
@@ -772,7 +776,7 @@ const RolesAndPermissions = () => {
               </div>
 
               {/* Sticky Action Bar for Unsaved Changes */}
-              {selectedRole.name !== 'SUPER_ADMIN' && (
+              {selectedRole.name !== 'SUPER_ADMIN' && canUpdate('ROLE') && (
                 <div
                   className={`pt-3 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 transition-opacity ${
                     hasUnsavedChanges ? 'opacity-100' : 'opacity-70'

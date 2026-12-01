@@ -14,6 +14,7 @@ import RolesAndPermissions from '../pages/Admin/rolesAndPermissions';
 import PassCategories from '../pages/Admin/PassCategories';
 import WalkInAdmission from '../pages/Admin/WalkInAdmission';
 import WhatsAppSettings from '../pages/Admin/WhatsAppSettings';
+import CheckinApiTester from '../pages/Admin/CheckinApiTester';
 import Login from '../pages/auth/login';
 import CheckinScan from '../Components/CheckinScan';
 import ActivatePass from '../pages/public/ActivatePass';
@@ -176,6 +177,16 @@ const AppRoutes = () => {
               <ProtectedRoute>
                 <MainLayout>
                   <WhatsAppSettings />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/checkin-test"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <CheckinApiTester />
                 </MainLayout>
               </ProtectedRoute>
             }

@@ -55,6 +55,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const getCategoryCardStyle = (code, index, isSelected) => {
   const upper = (code || '').toUpperCase();
@@ -118,6 +119,7 @@ const getCategoryCardStyle = (code, index, isSelected) => {
 const EventDetail = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { canRead, canCreate, canUpdate, canExport, hasPermission } = usePermissions();
 
   // Event & Days State
   const [event, setEvent] = useState(null);
@@ -1439,7 +1441,7 @@ const EventDetail = () => {
 
         {/* Top Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          {event.status === 'DRAFT' && (
+          {event.status === 'DRAFT' && canUpdate('EVENT') && (
             <button
               onClick={() => handleStatusChange('ACTIVE')}
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-green-600 text-white text-xs sm:text-sm font-semibold rounded-lg hover:bg-green-700 transition shadow-sm"
@@ -1447,7 +1449,7 @@ const EventDetail = () => {
               Activate Event
             </button>
           )}
-          {event.status === 'ACTIVE' && (
+          {event.status === 'ACTIVE' && canUpdate('EVENT') && (
             <button
               onClick={() => handleStatusChange('COMPLETED')}
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gray-700 text-white text-xs sm:text-sm font-semibold rounded-lg hover:bg-gray-800 transition shadow-sm"
@@ -1456,22 +1458,26 @@ const EventDetail = () => {
             </button>
           )}
 
-          <button
-            onClick={() => setIsGatekeeperModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 text-purple-700 text-xs sm:text-sm font-bold rounded-lg hover:bg-purple-100 transition shadow-sm"
-          >
-            <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Gatekeepers
-            <span className="bg-purple-200 text-purple-900 text-xs px-1.5 py-0.2 rounded-full font-mono">
-              {gatekeeperCount}
-            </span>
-          </button>
+          {(canUpdate('EVENT') || canRead('EVENT')) && (
+            <button
+              onClick={() => setIsGatekeeperModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 text-purple-700 text-xs sm:text-sm font-bold rounded-lg hover:bg-purple-100 transition shadow-sm"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Gatekeepers
+              <span className="bg-purple-200 text-purple-900 text-xs px-1.5 py-0.2 rounded-full font-mono">
+                {gatekeeperCount}
+              </span>
+            </button>
+          )}
 
-          <button
-            onClick={() => navigate(`/admin/checkin/${event.id}`)}
-            className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-purple-600 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-purple-700 transition shadow-sm"
-          >
-            <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Gate Scanner
-          </button>
+          {(hasPermission('CHECKIN', 'SCAN') || canRead('CHECKIN')) && (
+            <button
+              onClick={() => navigate(`/admin/checkin/${event.id}`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-purple-600 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-purple-700 transition shadow-sm"
+            >
+              <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Gate Scanner
+            </button>
+          )}
         </div>
       </div>
 
@@ -1587,13 +1593,15 @@ const EventDetail = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsAllotModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Allot Passes
-              </button>
+              {(hasPermission('PASS', 'ALLOT') || canUpdate('PASS') || canCreate('PASS_ALLOTMENT')) && (
+                <button
+                  type="button"
+                  onClick={() => setIsAllotModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Allot Passes
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1662,13 +1670,15 @@ const EventDetail = () => {
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
                 Allot passes to representatives, student heads, or departments to monitor distribution and entry check-ins.
               </p>
-              <button
-                type="button"
-                onClick={() => setIsAllotModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition mt-2"
-              >
-                <Plus className="w-3.5 h-3.5" /> Allot First Batch
-              </button>
+              {(hasPermission('PASS', 'ALLOT') || canUpdate('PASS') || canCreate('PASS_ALLOTMENT')) && (
+                <button
+                  type="button"
+                  onClick={() => setIsAllotModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition mt-2"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Allot First Batch
+                </button>
+              )}
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
@@ -1870,67 +1880,79 @@ const EventDetail = () => {
 
             {/* Primary Action Toolbar */}
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setNewlyGeneratedPasses([]);
-                  if (availableCategories.length > 0) {
-                    const exists = availableCategories.some(
-                      (c) => (c.categoryCode || c.passCategoryCode || c.code) === genCategory
-                    );
-                    if (!exists) {
-                      const first = availableCategories[0];
-                      setGenCategory(first.categoryCode || first.passCategoryCode || first.code || 'STUDENT');
+              {hasPermission('PASS', 'GENERATE') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewlyGeneratedPasses([]);
+                    if (availableCategories.length > 0) {
+                      const exists = availableCategories.some(
+                        (c) => (c.categoryCode || c.passCategoryCode || c.code) === genCategory
+                      );
+                      if (!exists) {
+                        const first = availableCategories[0];
+                        setGenCategory(first.categoryCode || first.passCategoryCode || first.code || 'STUDENT');
+                      }
+                    } else {
+                      setGenCategory('STUDENT');
                     }
-                  } else {
-                    setGenCategory('STUDENT');
-                  }
-                  setIsGenModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Generate Passes
-              </button>
+                    setIsGenModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Generate Passes
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={handleOpenValidityBulk}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Manage Validity
-              </button>
+              {(canUpdate('PASS') || hasPermission('PASS', 'VALIDITY')) && (
+                <button
+                  type="button"
+                  onClick={handleOpenValidityBulk}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Manage Validity
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setIsBulkFullPassModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Bulk Full Pass (PDF)
-              </button>
+              {canExport('PASS') && (
+                <button
+                  type="button"
+                  onClick={() => setIsBulkFullPassModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Bulk Full Pass (PDF)
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setIsBulkDownloadOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Download
-              </button>
+              {canExport('PASS') && (
+                <button
+                  type="button"
+                  onClick={() => setIsBulkDownloadOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Download
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setIsBulkActivateOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Activate
-              </button>
+              {(hasPermission('PASS', 'ACTIVATE') || canUpdate('PASS')) && (
+                <button
+                  type="button"
+                  onClick={() => setIsBulkActivateOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Activate
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => setIsGatekeeperModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Gatekeepers ({gatekeeperCount})
-              </button>
+              {(canUpdate('EVENT') || canRead('EVENT')) && (
+                <button
+                  type="button"
+                  onClick={() => setIsGatekeeperModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Gatekeepers ({gatekeeperCount})
+                </button>
+              )}
 
               <button
                 type="button"
@@ -2501,13 +2523,15 @@ const EventDetail = () => {
                     <span>pass(es) selected on this page / view</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleOpenValidityBulk}
-                      className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-xs"
-                    >
-                      <Layers className="w-3.5 h-3.5" /> Set Validity
-                    </button>
+                    {(canUpdate('PASS') || hasPermission('PASS', 'VALIDITY')) && (
+                      <button
+                        type="button"
+                        onClick={handleOpenValidityBulk}
+                        className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-xs"
+                      >
+                        <Layers className="w-3.5 h-3.5" /> Set Validity
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={clearSelection}
@@ -2679,7 +2703,7 @@ const EventDetail = () => {
                           )}
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3 text-right space-x-0.5 sm:space-x-1.5 whitespace-nowrap">
-                          {p.status === 'NOT_ACTIVATED' && (
+                          {p.status === 'NOT_ACTIVATED' && (hasPermission('PASS', 'ACTIVATE') || canUpdate('PASS')) && (
                             <button
                               type="button"
                               onClick={() => handleOpenAdminActivate(p)}
@@ -2690,25 +2714,29 @@ const EventDetail = () => {
                             </button>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenValidityForSingle(p)}
-                            className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] sm:text-xs font-semibold transition"
-                            title="Manage Event-Day Validity"
-                          >
-                            <Layers className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Validity</span>
-                          </button>
+                          {(canUpdate('PASS') || hasPermission('PASS', 'VALIDITY')) && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenValidityForSingle(p)}
+                              className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] sm:text-xs font-semibold transition"
+                              title="Manage Event-Day Validity"
+                            >
+                              <Layers className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Validity</span>
+                            </button>
+                          )}
 
                           {/* Pass button: Opens action modal */}
-                          <button
-                            type="button"
-                            onClick={() => setPassActionModalId(p.id)}
-                            className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-white border border-gray-300 rounded text-[10px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 transition shadow-xs"
-                          >
-                            <Printer className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Pass</span>
-                          </button>
+                          {canRead('PASS') && (
+                            <button
+                              type="button"
+                              onClick={() => setPassActionModalId(p.id)}
+                              className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-white border border-gray-300 rounded text-[10px] sm:text-xs font-semibold text-gray-700 hover:bg-gray-50 transition shadow-xs"
+                            >
+                              <Printer className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Pass</span>
+                            </button>
+                          )}
 
-                          {p.status !== 'REVOKED' && (
+                          {p.status !== 'REVOKED' && hasPermission('PASS', 'REVOKE') && (
                             <button
                               type="button"
                               onClick={() => {
@@ -3264,21 +3292,23 @@ const EventDetail = () => {
 
               {/* Print actions footer */}
               <div className="p-3 bg-gray-50 border-t flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await generatePassesPdf([activeFullPass], event);
-                      toast.success(`Downloaded pass ${activeFullPass.passNumber} as PDF!`);
-                    } catch (e) {
-                      console.error('PDF error:', e);
-                      handlePrintSingleFullPass(activeFullPass);
-                    }
-                  }}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 transition shadow-xs"
-                >
-                  <Download className="w-3.5 h-3.5" /> Download Pass (PDF)
-                </button>
+                {canExport('PASS') && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await generatePassesPdf([activeFullPass], event);
+                        toast.success(`Downloaded pass ${activeFullPass.passNumber} as PDF!`);
+                      } catch (e) {
+                        console.error('PDF error:', e);
+                        handlePrintSingleFullPass(activeFullPass);
+                      }
+                    }}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 transition shadow-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download Pass (PDF)
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handlePrintSingleFullPass(activeFullPass)}

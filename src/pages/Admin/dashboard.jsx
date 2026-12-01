@@ -14,9 +14,11 @@ import {
   Loader2,
 } from 'lucide-react';
 import eventsService from '../../Api-Services/eventsService';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { canRead, hasPermission } = usePermissions();
   const [statsData, setStatsData] = useState(null);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -105,20 +107,24 @@ const Dashboard = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-          <button
-            onClick={() => navigate('/admin/checkin')}
-            className="flex items-center justify-center gap-2 px-3 py-1.5 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition shadow-sm w-full sm:w-auto text-sm"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>Launch Scanner</span>
-          </button>
-          <button
-            onClick={() => navigate('/admin/events')}
-            className="flex items-center justify-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition shadow-sm w-full sm:w-auto text-sm"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Manage Events</span>
-          </button>
+          {(hasPermission('CHECKIN', 'SCAN') || canRead('CHECKIN')) && (
+            <button
+              onClick={() => navigate('/admin/checkin')}
+              className="flex items-center justify-center gap-2 px-3 py-1.5 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition shadow-sm w-full sm:w-auto text-sm"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Launch Scanner</span>
+            </button>
+          )}
+          {canRead('EVENT') && (
+            <button
+              onClick={() => navigate('/admin/events')}
+              className="flex items-center justify-center gap-2 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition shadow-sm w-full sm:w-auto text-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Manage Events</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -155,12 +161,14 @@ const Dashboard = () => {
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Current & Upcoming Events</h2>
-            <button
-              onClick={() => navigate('/admin/events')}
-              className="text-sm font-semibold text-purple-600 hover:text-purple-700"
-            >
-              View All
-            </button>
+            {canRead('EVENT') && (
+              <button
+                onClick={() => navigate('/admin/events')}
+                className="text-sm font-semibold text-purple-600 hover:text-purple-700"
+              >
+                View All
+              </button>
+            )}
           </div>
 
           {loading ? (
@@ -177,8 +185,8 @@ const Dashboard = () => {
               {upcomingEvents.map((event) => (
                 <div
                   key={event.id}
-                  onClick={() => navigate(`/admin/events/${event.id}`)}
-                  className="py-3.5 flex items-center justify-between hover:bg-gray-50/80 rounded-lg px-2 cursor-pointer transition"
+                  onClick={() => canRead('EVENT') && navigate(`/admin/events/${event.id}`)}
+                  className={`py-3.5 flex items-center justify-between hover:bg-gray-50/80 rounded-lg px-2 transition ${canRead('EVENT') ? 'cursor-pointer' : ''}`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">

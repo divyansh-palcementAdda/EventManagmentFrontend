@@ -18,6 +18,7 @@ import {
 import toast from 'react-hot-toast';
 import categoryService from '../../../Api-Services/categoryService';
 import useScrollLock from '../../../hooks/useScrollLock';
+import { usePermissions } from '../../../permissionContext/permissionContext.jsx';
 
 const FIELD_TYPES = [
   { value: 'TEXT', label: 'Single-line Text' },
@@ -31,6 +32,8 @@ const FIELD_TYPES = [
 ];
 
 const FormBuilderModal = ({ isOpen, onClose, eventCategoryId, categoryName, onPublished }) => {
+  const { canUpdate } = usePermissions();
+  const canEditForm = canUpdate('EVENT') || canUpdate('EVENT_CATEGORY') || canUpdate('FORM_BUILDER');
   const [activeTab, setActiveTab] = useState('fields'); // 'fields', 'preview', 'history'
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -325,25 +328,27 @@ const FormBuilderModal = ({ isOpen, onClose, eventCategoryId, categoryName, onPu
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleSaveDraft}
-              disabled={saving || loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5 text-gray-500" />
-              <span>{saving ? 'Saving...' : 'Save Draft'}</span>
-            </button>
+          {canEditForm && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleSaveDraft}
+                disabled={saving || loading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5 text-gray-500" />
+                <span>{saving ? 'Saving...' : 'Save Draft'}</span>
+              </button>
 
-            <button
-              onClick={() => setPublishModalOpen(true)}
-              disabled={publishing || loading || fields.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Publish Version</span>
-            </button>
-          </div>
+              <button
+                onClick={() => setPublishModalOpen(true)}
+                disabled={publishing || loading || fields.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Publish Version</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Tab Content */}
@@ -363,13 +368,15 @@ const FormBuilderModal = ({ isOpen, onClose, eventCategoryId, categoryName, onPu
                     Define custom attendee inputs. Reorder with arrows.
                   </p>
                 </div>
-                <button
-                  onClick={handleOpenAddField}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold rounded-lg text-xs border border-purple-200 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Question</span>
-                </button>
+                {canEditForm && (
+                  <button
+                    onClick={handleOpenAddField}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold rounded-lg text-xs border border-purple-200 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Question</span>
+                  </button>
+                )}
               </div>
 
               {fields.length === 0 ? (

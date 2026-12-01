@@ -24,8 +24,14 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import whatsappService from '../../Api-Services/whatsappService';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const WhatsAppSettings = () => {
+  const { canUpdate, hasPermission } = usePermissions();
+  const canUpdateWhatsApp = canUpdate('WHATSAPP');
+  const canTestWhatsApp = canUpdate('WHATSAPP') || hasPermission('WHATSAPP', 'TEST');
+  const canRetryWhatsApp = canUpdate('WHATSAPP') || hasPermission('WHATSAPP', 'RETRY');
+  const canResendWhatsApp = canUpdate('WHATSAPP') || hasPermission('WHATSAPP', 'RESEND');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);
@@ -279,25 +285,29 @@ const WhatsAppSettings = () => {
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={handleTestConnection}
-            disabled={testingConnection}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-50 transition shadow-xs disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${testingConnection ? 'animate-spin' : ''}`} />
-            {testingConnection ? 'Testing...' : 'Test Connection'}
-          </button>
+          {canTestWhatsApp && (
+            <button
+              type="button"
+              onClick={handleTestConnection}
+              disabled={testingConnection}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-50 transition shadow-xs disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${testingConnection ? 'animate-spin' : ''}`} />
+              {testingConnection ? 'Testing...' : 'Test Connection'}
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={handleSaveSettings}
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm disabled:opacity-50"
-          >
-            <Check className="w-4 h-4" />
-            {saving ? 'Saving...' : 'Save Configuration'}
-          </button>
+          {canUpdateWhatsApp && (
+            <button
+              type="button"
+              onClick={handleSaveSettings}
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm disabled:opacity-50"
+            >
+              <Check className="w-4 h-4" />
+              {saving ? 'Saving...' : 'Save Configuration'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -625,16 +635,18 @@ const WhatsAppSettings = () => {
           </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={handleRetryFailedMessages}
-              disabled={retryingFailed || logsLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-xs font-semibold hover:bg-amber-100 transition"
-              title="Safely re-queue failed messages after template payload correction"
-            >
-              <RotateCcw className={`w-3.5 h-3.5 ${retryingFailed ? 'animate-spin' : ''}`} />
-              {retryingFailed ? 'Re-queuing...' : 'Retry Failed Messages'}
-            </button>
+            {canRetryWhatsApp && (
+              <button
+                type="button"
+                onClick={handleRetryFailedMessages}
+                disabled={retryingFailed || logsLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-xs font-semibold hover:bg-amber-100 transition"
+                title="Safely re-queue failed messages after template payload correction"
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${retryingFailed ? 'animate-spin' : ''}`} />
+                {retryingFailed ? 'Re-queuing...' : 'Retry Failed Messages'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => fetchLogs(0)}
@@ -804,7 +816,7 @@ const WhatsAppSettings = () => {
                       {log.providerMessageId || '—'}
                     </td>
                     <td className="px-5 py-3 text-right">
-                      {(log.status === 'UNKNOWN' || log.status === 'MANUAL_REVIEW' || log.status === 'FAILED') ? (
+                      {canResendWhatsApp && (log.status === 'UNKNOWN' || log.status === 'MANUAL_REVIEW' || log.status === 'FAILED') ? (
                         <button
                           type="button"
                           onClick={() => setResendModalItem(log)}

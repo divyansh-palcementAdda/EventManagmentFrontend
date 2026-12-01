@@ -20,6 +20,7 @@ import {
 import toast from 'react-hot-toast';
 import categoryService from '../../Api-Services/categoryService';
 import FormBuilderModal from '../Modals/formBuilder/FormBuilderModal';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const ACTIVATION_MODES = [
   { value: 'SELF_SERVICE', label: 'Self-Service (Attendee Scans & Registers)' },
@@ -42,6 +43,10 @@ const parseCategoryList = (res) => {
 };
 
 const EventCategoriesCard = ({ eventId, eventCode, onCategoriesUpdated, configuredCategories = [] }) => {
+  const { canCreate, canUpdate } = usePermissions();
+  const canConfigureCategories = canUpdate('EVENT') || canCreate('EVENT_CATEGORY') || canCreate('PASS_CATEGORY');
+  const canEditCategories = canUpdate('EVENT') || canUpdate('EVENT_CATEGORY') || canUpdate('PASS_CATEGORY');
+  const canEditForm = canUpdate('EVENT') || canUpdate('EVENT_CATEGORY') || canUpdate('FORM_BUILDER');
   const [eventCategories, setEventCategories] = useState([]);
   const [availableCategories, setAvailableCategories] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -266,13 +271,15 @@ const EventCategoriesCard = ({ eventId, eventCode, onCategoriesUpdated, configur
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
-          >
-            <Plus className="w-4 h-4" /> Enable Category
-          </button>
+          {canConfigureCategories && (
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
+            >
+              <Plus className="w-4 h-4" /> Enable Category
+            </button>
+          )}
         </div>
       </div>
 
@@ -375,8 +382,9 @@ const EventCategoriesCard = ({ eventId, eventCode, onCategoriesUpdated, configur
 
                   <td className="px-5 py-3.5 text-center">
                     <button
-                      onClick={() => handleToggleActive(cat)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                      onClick={() => canEditCategories && handleToggleActive(cat)}
+                      disabled={!canEditCategories}
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${canEditCategories ? 'cursor-pointer' : 'cursor-default opacity-75'} ${
                         cat.enabled
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                           : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
@@ -396,21 +404,25 @@ const EventCategoriesCard = ({ eventId, eventCode, onCategoriesUpdated, configur
 
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        onClick={() => handleOpenFormBuilder(cat)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200 transition-colors"
-                        title="Customize Dynamic Form"
-                      >
-                        <FileText className="w-3.5 h-3.5" /> Form Builder
-                      </button>
+                      {canEditForm && (
+                        <button
+                          onClick={() => handleOpenFormBuilder(cat)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200 transition-colors"
+                          title="Customize Dynamic Form"
+                        >
+                          <FileText className="w-3.5 h-3.5" /> Form Builder
+                        </button>
+                      )}
 
-                      <button
-                        onClick={() => handleOpenEditPolicy(cat)}
-                        className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-gray-100 rounded-lg transition-colors"
-                        title="Configure Category Policy"
-                      >
-                        <Settings2 className="w-4 h-4" />
-                      </button>
+                      {canEditCategories && (
+                        <button
+                          onClick={() => handleOpenEditPolicy(cat)}
+                          className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-gray-100 rounded-lg transition-colors"
+                          title="Configure Category Policy"
+                        >
+                          <Settings2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -9,7 +9,7 @@ import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const Events = () => {
   const navigate = useNavigate();
-  const { canCreate, canUpdate, canDelete } = usePermissions();
+  const { canRead, canCreate, canUpdate, canDelete, hasPermission } = usePermissions();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -162,16 +162,20 @@ const Events = () => {
         {isOpen && (
           <div className="absolute z-10 bg-white border border-gray-200 rounded-lg shadow-lg w-32 mt-1 left-0">
             <ul className="py-1 text-sm">
-              {statusOptions.map((option) => (
-                <li key={option.value}>
-                  <button
-                    onClick={() => handleSelect(option.value)}
-                    className="w-full text-left px-3 py-2 hover:bg-gray-100 transition-colors"
-                  >
-                    {option.label}
-                  </button>
-                </li>
-              ))}
+              {statusOptions
+                .filter((option) =>
+                  option.value === 'CANCELLED' ? hasPermission('EVENT', 'CANCEL') : canUpdate('EVENT')
+                )
+                .map((option) => (
+                  <li key={option.value}>
+                    <button
+                      onClick={() => handleSelect(option.value)}
+                      className="w-full text-left px-3 py-2 hover:bg-gray-100 transition-colors"
+                    >
+                      {option.label}
+                    </button>
+                  </li>
+                ))}
             </ul>
           </div>
         )}
@@ -214,7 +218,7 @@ const Events = () => {
       header: 'Status',
       accessor: 'status',
       render: (status, row) => (
-        canUpdate('EVENT') ? (
+        (canUpdate('EVENT') || hasPermission('EVENT', 'CANCEL')) ? (
           <StatusDropdown currentStatus={status} eventId={row.id} />
         ) : (
           getStatusBadge(status)
@@ -256,13 +260,15 @@ const Events = () => {
       accessor: 'id',
       render: (id, row) => (
         <div className="flex gap-2">
-          <button
-            onClick={() => handleViewEvent(id)}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-            title="View Details"
-          >
-            <Eye className="w-4 h-4 text-green-600" />
-          </button>
+          {canRead('EVENT') && (
+            <button
+              onClick={() => handleViewEvent(id)}
+              className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+              title="View Details"
+            >
+              <Eye className="w-4 h-4 text-green-600" />
+            </button>
+          )}
           {canUpdate('EVENT') && (
             <button
               onClick={() => handleEditEvent(row)}

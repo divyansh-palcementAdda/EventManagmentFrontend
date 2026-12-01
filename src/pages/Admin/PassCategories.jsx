@@ -16,10 +16,14 @@ import categoryService from '../../Api-Services/categoryService';
 import eventsService from '../../Api-Services/eventsService';
 import Pagination from '../../Components/reusable/pagination';
 import useScrollLock from '../../hooks/useScrollLock';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const ITEMS_PER_PAGE = 10;
 
 const PassCategories = () => {
+  const { canCreate, canUpdate } = usePermissions();
+  const canCreateCategory = canCreate('PASS_CATEGORY') || canCreate('CATEGORY') || canCreate('EVENT');
+  const canUpdateCategory = canUpdate('PASS_CATEGORY') || canUpdate('CATEGORY') || canUpdate('EVENT');
   const [categories, setCategories] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -243,13 +247,15 @@ const PassCategories = () => {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button
-            onClick={handleOpenAddModal}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg shadow-sm transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Category</span>
-          </button>
+          {canCreateCategory && (
+            <button
+              onClick={handleOpenAddModal}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Category</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -369,9 +375,10 @@ const PassCategories = () => {
                     </td>
                     <td className="px-6 py-4 text-center">
                       <button
-                        onClick={() => handleToggleActive(cat)}
-                        title="Click to toggle status"
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                        onClick={() => canUpdateCategory && handleToggleActive(cat)}
+                        disabled={!canUpdateCategory}
+                        title={canUpdateCategory ? 'Click to toggle status' : 'Status'}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${canUpdateCategory ? 'cursor-pointer' : 'cursor-default opacity-75'} ${
                           cat.active
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                             : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
@@ -389,13 +396,15 @@ const PassCategories = () => {
                       </button>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => handleOpenEditModal(cat)}
-                        className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
-                        title="Edit Category"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>
+                      {canUpdateCategory && (
+                        <button
+                          onClick={() => handleOpenEditModal(cat)}
+                          className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
+                          title="Edit Category"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

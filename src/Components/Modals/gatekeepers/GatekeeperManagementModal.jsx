@@ -19,8 +19,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useScrollLock from '../../../hooks/useScrollLock';
+import { usePermissions } from '../../../permissionContext/permissionContext.jsx';
 
 const GatekeeperManagementModal = ({ isOpen, onClose, event, onGatekeepersChanged }) => {
+  const { canCreate, canUpdate } = usePermissions();
+  const canManageGatekeepers = canUpdate('EVENT');
+  const canCreateGatekeeper = canUpdate('EVENT') || canCreate('USER');
   const [activeTab, setActiveTab] = useState('assigned'); // 'assigned', 'search_assign', 'create'
 
   // Assigned Gatekeepers State
@@ -238,32 +242,36 @@ const GatekeeperManagementModal = ({ isOpen, onClose, event, onGatekeepersChange
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('search_assign');
-              fetchEligible('', 0);
-            }}
-            className={`pb-3 px-3 border-b-2 flex items-center gap-1.5 transition ${
-              activeTab === 'search_assign'
-                ? 'border-purple-600 text-purple-700'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" /> Assign Existing Staff
-          </button>
+          {canManageGatekeepers && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('search_assign');
+                fetchEligible('', 0);
+              }}
+              className={`pb-3 px-3 border-b-2 flex items-center gap-1.5 transition ${
+                activeTab === 'search_assign'
+                  ? 'border-purple-600 text-purple-700'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" /> Assign Existing Staff
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('create')}
-            className={`pb-3 px-3 border-b-2 flex items-center gap-1.5 transition ${
-              activeTab === 'create'
-                ? 'border-purple-600 text-purple-700'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" /> Create New Gatekeeper
-          </button>
+          {canCreateGatekeeper && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('create')}
+              className={`pb-3 px-3 border-b-2 flex items-center gap-1.5 transition ${
+                activeTab === 'create'
+                  ? 'border-purple-600 text-purple-700'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" /> Create New Gatekeeper
+            </button>
+          )}
         </div>
 
         {/* Modal Body */}
@@ -304,20 +312,24 @@ const GatekeeperManagementModal = ({ isOpen, onClose, event, onGatekeepersChange
                     </p>
                   </div>
                   <div className="flex justify-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('search_assign')}
-                      className="px-3.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition"
-                    >
-                      Assign Existing Staff
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('create')}
-                      className="px-3.5 py-1.5 bg-white border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
-                    >
-                      Create New Account
-                    </button>
+                    {canManageGatekeepers && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('search_assign')}
+                        className="px-3.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition"
+                      >
+                        Assign Existing Staff
+                      </button>
+                    )}
+                    {canCreateGatekeeper && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('create')}
+                        className="px-3.5 py-1.5 bg-white border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
+                      >
+                        Create New Account
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -374,13 +386,15 @@ const GatekeeperManagementModal = ({ isOpen, onClose, event, onGatekeepersChange
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => setGatekeeperToRemove(g)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" /> Revoke
-                              </button>
+                              {canManageGatekeepers && (
+                                <button
+                                  type="button"
+                                  onClick={() => setGatekeeperToRemove(g)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" /> Revoke
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}

@@ -4,10 +4,11 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, CalendarDays } from "lucide-react"
 import toast from "react-hot-toast"
 import RuLogo from "../../assets/logo.png"
 import authService from "../../Api-Services/authService.js"
-import roleService from "../../Api-Services/roleService.js"
+import { usePermissions } from "../../permissionContext/permissionContext.jsx"
 
 export default function Login() {
   const navigate = useNavigate()
+  const { fetchPermissions } = usePermissions()
   const [showPassword, setShowPassword] = useState(false)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -46,14 +47,10 @@ export default function Login() {
       }
       sessionStorage.setItem("expiresIn", response.data.expiresIn)
       
-      // Fetch permissions for the user's role
+      // Fetch permissions for the user's role into PermissionContext
       if (response.data.roleId) {
         try {
-          const permResponse = await roleService.getPermissionsByRoleId(response.data.roleId)
-          const permissionData = permResponse?.data || permResponse || []
-          const permissionNames = permissionData.map(p => p.name || p)
-          sessionStorage.setItem('permissions', JSON.stringify(permissionNames))
-          sessionStorage.setItem('permissionTimestamp', Date.now().toString())
+          await fetchPermissions(response.data.roleId)
         } catch (permError) {
           console.error('Failed to fetch permissions:', permError)
           // Continue with login even if permission fetch fails

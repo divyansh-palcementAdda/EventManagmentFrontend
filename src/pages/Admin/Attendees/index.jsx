@@ -9,7 +9,7 @@ import { usePermissions } from '../../../permissionContext/permissionContext.jsx
 
 const Attendees = () => {
   const navigate = useNavigate();
-  const { canCreate, canUpdate, canDelete, canExport } = usePermissions();
+  const { canRead, canCreate, canUpdate, canDelete, canExport } = usePermissions();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -176,13 +176,15 @@ const Attendees = () => {
       accessor: 'id',
       render: (id, row) => (
         <div className="flex gap-2">
-          <button
-            onClick={() => handleViewAttendee(id)}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
-            title="View Details"
-          >
-            <Eye className="w-4 h-4 text-purple-600" />
-          </button>
+          {canRead('ATTENDEE') && (
+            <button
+              onClick={() => handleViewAttendee(id)}
+              className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+              title="View Details"
+            >
+              <Eye className="w-4 h-4 text-purple-600" />
+            </button>
+          )}
           {canUpdate('ATTENDEE') && (
             <button
               onClick={() => handleEditAttendee(row)}

@@ -255,16 +255,18 @@ const AllUsers = () => {
               <Edit className="w-4 h-4" />
             </button>
           )}
-          <button
-            onClick={() => {
-              setResetPasswordUser(row);
-              setNewPassword('');
-            }}
-            className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-            title="Reset Password"
-          >
-            <KeyRound className="w-4 h-4" />
-          </button>
+          {canUpdate('USER') && (
+            <button
+              onClick={() => {
+                setResetPasswordUser(row);
+                setNewPassword('');
+              }}
+              className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+              title="Reset Password"
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
+          )}
           {canDelete('USER') && (
             <button
               onClick={() => handleDeleteUser(row)}

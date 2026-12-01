@@ -24,10 +24,12 @@ import {
   Ticket,
 } from 'lucide-react';
 import { Button } from '../../../Components/reusable';
+import { usePermissions } from '../../../permissionContext/permissionContext.jsx';
 
 const AttendeeDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { canUpdate, canDelete } = usePermissions();
 
   const [attendee, setAttendee] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -150,22 +152,26 @@ const AttendeeDetail = () => {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={handleEdit}
-            variant="primary"
-            className="flex items-center gap-2"
-          >
-            <Edit className="w-4 h-4" />
-            Edit Attendee
-          </Button>
-          <Button
-            onClick={() => setDeleteModalOpen(true)}
-            variant="neutral"
-            className="flex items-center gap-2 text-red-600 hover:bg-red-50"
-          >
-            <Trash2 className="w-4 h-4" />
-            Delete
-          </Button>
+          {canUpdate('ATTENDEE') && (
+            <Button
+              onClick={handleEdit}
+              variant="primary"
+              className="flex items-center gap-2"
+            >
+              <Edit className="w-4 h-4" />
+              Edit Attendee
+            </Button>
+          )}
+          {canDelete('ATTENDEE') && (
+            <Button
+              onClick={() => setDeleteModalOpen(true)}
+              variant="neutral"
+              className="flex items-center gap-2 text-red-600 hover:bg-red-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete
+            </Button>
+          )}
         </div>
       </div>
 

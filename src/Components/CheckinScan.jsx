@@ -27,6 +27,7 @@ import {
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import toast from 'react-hot-toast';
 import checkinService from '../Api-Services/checkinService';
+import { usePermissions } from '../permissionContext/permissionContext.jsx';
 import eventsService from '../Api-Services/eventsService';
 
 /**
@@ -182,6 +183,8 @@ const getScanErrorDisplay = (code, rawMessage) => {
 const CheckinScan = ({ eventId: propEventId }) => {
   const { eventId: paramEventId } = useParams();
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
+  const canScanCheckin = hasPermission('CHECKIN', 'SCAN');
 
   // Events & Days selection
   const [events, setEvents] = useState([]);
@@ -800,7 +803,8 @@ const CheckinScan = ({ eventId: propEventId }) => {
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#1c2638] hover:bg-[#25334a] text-white text-xs font-semibold rounded-lg border border-[#232f46] transition flex items-center gap-1"
+                  disabled={!canScanCheckin}
+                  className="px-4 py-2 bg-[#1c2638] hover:bg-[#25334a] text-white text-xs font-semibold rounded-lg border border-[#232f46] transition flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Search className="w-3.5 h-3.5" /> Verify
                 </button>

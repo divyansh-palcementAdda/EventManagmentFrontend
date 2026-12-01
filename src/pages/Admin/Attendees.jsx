@@ -6,9 +6,11 @@ import { useNavigate } from 'react-router-dom';
 import attendeeService from '../../Api-Services/attendeeService';
 import eventsService from '../../Api-Services/eventsService';
 import toast from 'react-hot-toast';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const Attendees = () => {
   const navigate = useNavigate();
+  const { canRead, canCreate, canUpdate, canDelete, canExport } = usePermissions();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEventId, setSelectedEventId] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
@@ -352,27 +354,33 @@ const Attendees = () => {
       accessor: 'id',
       render: (id, row) => (
         <div className="flex gap-1.5">
-          <button
-            onClick={() => navigate(`/admin/attendees/${id}`)}
-            className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 transition-colors"
-            title="View Details"
-          >
-            <Eye className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => handleEditAttendee(row)}
-            className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 transition-colors"
-            title="Edit Attendee"
-          >
-            <Edit className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => handleDeleteAttendee(row)}
-            className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
-            title="Delete Attendee"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {canRead('ATTENDEE') && (
+            <button
+              onClick={() => navigate(`/admin/attendees/${id}`)}
+              className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 transition-colors"
+              title="View Details"
+            >
+              <Eye className="w-4 h-4" />
+            </button>
+          )}
+          {canUpdate('ATTENDEE') && (
+            <button
+              onClick={() => handleEditAttendee(row)}
+              className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 transition-colors"
+              title="Edit Attendee"
+            >
+              <Edit className="w-4 h-4" />
+            </button>
+          )}
+          {canDelete('ATTENDEE') && (
+            <button
+              onClick={() => handleDeleteAttendee(row)}
+              className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
+              title="Delete Attendee"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       ),
     },
@@ -401,22 +409,26 @@ const Attendees = () => {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
-          <Button
-            variant="neutral"
-            onClick={handleExport}
-            className="flex items-center gap-2 border border-gray-300"
-          >
-            <Download className="w-4 h-4" />
-            Export CSV
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleAddAttendee}
-            className="flex items-center gap-2 bg-green-700 hover:bg-green-800 text-white"
-          >
-            <Plus className="w-4 h-4" />
-            Add Attendee
-          </Button>
+          {canExport('ATTENDEE') && (
+            <Button
+              variant="neutral"
+              onClick={handleExport}
+              className="flex items-center gap-2 border border-gray-300"
+            >
+              <Download className="w-4 h-4" />
+              Export CSV
+            </Button>
+          )}
+          {canCreate('ATTENDEE') && (
+            <Button
+              variant="primary"
+              onClick={handleAddAttendee}
+              className="flex items-center gap-2 bg-green-700 hover:bg-green-800 text-white"
+            >
+              <Plus className="w-4 h-4" />
+              Add Attendee
+            </Button>
+          )}
         </div>
       </div>
 

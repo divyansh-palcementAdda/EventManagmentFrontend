@@ -21,8 +21,14 @@ import {
 import toast from 'react-hot-toast';
 import eventsService from '../../Api-Services/eventsService';
 import categoryService from '../../Api-Services/categoryService';
+import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const WalkInAdmission = () => {
+  const { hasPermission } = usePermissions();
+  const canAdmitWalkIn =
+    hasPermission('WALKIN', 'ADMIT') ||
+    hasPermission('CHECKIN', 'SCAN') ||
+    hasPermission('PASS', 'ACTIVATE');
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -620,25 +626,27 @@ const WalkInAdmission = () => {
           </div>
 
           {/* Action Submission */}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={submitting || walkInCategories.length === 0}
-              className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-md transition flex items-center gap-2 text-sm disabled:opacity-50"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Admitting Attendee...</span>
-                </>
-              ) : (
-                <>
-                  <UserCheck className="w-4 h-4" />
-                  <span>Admit & Check In Attendee</span>
-                </>
-              )}
-            </button>
-          </div>
+          {canAdmitWalkIn && (
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={submitting || walkInCategories.length === 0}
+                className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-md transition flex items-center gap-2 text-sm disabled:opacity-50"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Admitting Attendee...</span>
+                  </>
+                ) : (
+                  <>
+                    <UserCheck className="w-4 h-4" />
+                    <span>Admit & Check In Attendee</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </form>
       )}
     </div>

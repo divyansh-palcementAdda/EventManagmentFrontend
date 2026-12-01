@@ -10,6 +10,7 @@ import {
   Tags,
   UserPlus,
   MessageSquare,
+  FlaskConical,
   X
 } from 'lucide-react'
 import authService from '../../Api-Services/authService.js'
@@ -18,7 +19,7 @@ import { usePermissions } from '../../permissionContext/permissionContext.jsx'
 const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { canRead, clearPermissions, permissions } = usePermissions()
+  const { canRead, hasPermission, clearPermissions, permissions } = usePermissions()
   const [activeItem, setActiveItem] = useState('dashboard')
 
   console.log('Sidebar permissions:', permissions)
@@ -28,6 +29,7 @@ const Sidebar = ({ isOpen, onClose }) => {
       { route: '/dashboard', item: 'dashboard' },
       { route: '/admin/attendees', item: 'attendees' },
       { route: '/admin/events', item: 'events' },
+      { route: '/admin/checkin-test', item: 'checkin-test' },
       { route: '/admin/checkin', item: 'checkin' },
       { route: '/admin/users', item: 'users' },
       { route: '/admin/roles', item: 'roles' },
@@ -50,23 +52,30 @@ const Sidebar = ({ isOpen, onClose }) => {
   }, [location.pathname])
 
   const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: '#6366f1', route: '/dashboard' },
-    { id: 'events', label: 'Events', icon: Calendar, color: '#10b981', route: '/admin/events' },
-    { id: 'categories', label: 'Pass Categories', icon: Tags, color: '#8b5cf6', route: '/admin/categories' },
-    { id: 'checkin', label: 'Gate Scanner', icon: QrCode, color: '#ec4899', route: '/admin/checkin' },
-    { id: 'walkin', label: 'Walk-In Admission', icon: UserPlus, color: '#f59e0b', route: '/admin/walkin' },
-    { id: 'attendees', label: 'Attendees', icon: Users, color: '#3b82f6', route: '/admin/attendees' },
-    { id: 'users', label: 'Users', icon: Users, color: '#7c3aed', route: '/admin/users' },
-    { id: 'roles', label: 'Roles & Permissions', icon: Shield, color: '#f59e0b', route: '/admin/roles' },
-    { id: 'whatsapp', label: 'WhatsApp Settings', icon: MessageSquare, color: '#10b981', route: '/admin/whatsapp' },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: '#6366f1', route: '/dashboard', permission: null },
+    { id: 'events', label: 'Events', icon: Calendar, color: '#10b981', route: '/admin/events', permission: 'EVENT' },
+    { id: 'categories', label: 'Pass Categories', icon: Tags, color: '#8b5cf6', route: '/admin/categories', permission: 'PASS_CATEGORY' },
+    { id: 'checkin', label: 'Gate Scanner', icon: QrCode, color: '#ec4899', route: '/admin/checkin', permission: 'CHECKIN', action: 'SCAN' },
+    { id: 'walkin', label: 'Walk-In Admission', icon: UserPlus, color: '#f59e0b', route: '/admin/walkin', permission: 'WALKIN', action: 'ADMIT' },
+    { id: 'attendees', label: 'Attendees', icon: Users, color: '#3b82f6', route: '/admin/attendees', permission: 'ATTENDEE' },
+    { id: 'users', label: 'Users', icon: Users, color: '#7c3aed', route: '/admin/users', permission: 'USER' },
+    { id: 'roles', label: 'Roles & Permissions', icon: Shield, color: '#f59e0b', route: '/admin/roles', permission: 'ROLE' },
+    { id: 'whatsapp', label: 'WhatsApp Settings', icon: MessageSquare, color: '#10b981', route: '/admin/whatsapp', permission: 'WHATSAPP' },
+    { id: 'checkin-test', label: 'Check-In API Tester', icon: FlaskConical, color: '#9333ea', route: '/admin/checkin-test', permission: 'CHECKIN', action: 'SCAN' },
   ]
 
   // Filter menu items based on permissions
   const filteredMenuItems = menuItems.filter(item => {
     if (!item.permission) return true
-    const hasPermission = canRead(item.permission)
-    console.log(`Menu item "${item.label}" (permission: ${item.permission}):`, hasPermission)
-    return hasPermission
+    if (item.action) {
+      return hasPermission(item.permission, item.action) || canRead(item.permission)
+    }
+    if (item.permission === 'PASS_CATEGORY') {
+      return canRead('PASS_CATEGORY') || canRead('CATEGORY') || canRead('EVENT')
+    }
+    const allowed = canRead(item.permission)
+    console.log(`Menu item "${item.label}" (permission: ${item.permission}):`, allowed)
+    return allowed
   })
 
   const handleItemClick = (item) => {
