@@ -1,5 +1,6 @@
 import axiosInstance from '../axiosInstance/axios.jsx';
 import API_ROUTES from '../All-Api-Routes/apiroutes.js';
+import { clearAuthBoundOfflineCaches } from '../offline/checkinDb.js';
 
 export const authService = {
   // Login user
@@ -30,12 +31,14 @@ export const authService = {
 
   // Logout user
   logout: async () => {
+    const staffUserId = sessionStorage.getItem('userId');
     try {
       const refreshToken = sessionStorage.getItem('refreshToken');
       if (refreshToken) {
         await axiosInstance.post(API_ROUTES.AUTH.LOGOUT, { refreshToken }).catch(() => {});
       }
     } finally {
+      await clearAuthBoundOfflineCaches(staffUserId);
       sessionStorage.clear();
       window.location.href = '/login';
     }
@@ -43,12 +46,14 @@ export const authService = {
 
   // Logout without redirect (for use with custom navigation)
   logoutWithoutRedirect: async () => {
+    const staffUserId = sessionStorage.getItem('userId');
     try {
       const refreshToken = sessionStorage.getItem('refreshToken');
       if (refreshToken) {
         await axiosInstance.post(API_ROUTES.AUTH.LOGOUT, { refreshToken }).catch(() => {});
       }
     } finally {
+      await clearAuthBoundOfflineCaches(staffUserId);
       sessionStorage.clear();
     }
   },

@@ -95,6 +95,10 @@ const API_ROUTES = {
   CHECKIN: {
     SCAN: '/checkin',
     VERIFY: '/checkin/verify',
+    CONFIRM: '/checkin/confirm',
+    SYNC: '/checkin/sync',
+    MANIFEST: '/checkin/events/:eventId/manifest',
+    MANIFEST_STATUS: '/checkin/events/:eventId/manifest/status',
   },
 
   // Pass Allotments Endpoints

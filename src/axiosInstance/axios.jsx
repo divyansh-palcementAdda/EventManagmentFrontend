@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearAuthBoundOfflineCaches } from '../offline/checkinDb.js';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
@@ -111,9 +112,14 @@ axiosInstance.interceptors.response.use(
           return axiosInstance(originalRequest);
         } catch (refreshError) {
           processQueue(refreshError, null);
-          sessionStorage.clear();
-          if (!isPublicRoute) {
-            window.location.href = '/login';
+          // Only invalidate local session if the server explicitly rejected the refresh token (not during offline outages)
+          if (refreshError?.response) {
+            const staffUserId = sessionStorage.getItem('userId');
+            await clearAuthBoundOfflineCaches(staffUserId);
+            sessionStorage.clear();
+            if (!isPublicRoute) {
+              window.location.href = '/login';
+            }
           }
           return Promise.reject(refreshError);
         } finally {
