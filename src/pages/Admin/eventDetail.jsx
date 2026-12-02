@@ -119,7 +119,7 @@ const getCategoryCardStyle = (code, index, isSelected) => {
 const EventDetail = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
-  const { canRead, canCreate, canUpdate, canExport, hasPermission } = usePermissions();
+  const { canRead, canUpdate, hasPermission } = usePermissions();
 
   // Event & Days State
   const [event, setEvent] = useState(null);
@@ -1177,8 +1177,8 @@ const EventDetail = () => {
         if (field.required && field.visible !== false) {
           const val =
             adminDynamicAnswers[field.fieldKey] !== undefined &&
-            adminDynamicAnswers[field.fieldKey] !== null &&
-            adminDynamicAnswers[field.fieldKey] !== ''
+              adminDynamicAnswers[field.fieldKey] !== null &&
+              adminDynamicAnswers[field.fieldKey] !== ''
               ? adminDynamicAnswers[field.fieldKey]
               : adminActivateForm[field.fieldKey];
           if (val === undefined || val === null || val === '') {
@@ -1458,7 +1458,7 @@ const EventDetail = () => {
             </button>
           )}
 
-          {(canUpdate('EVENT') || canRead('EVENT')) && (
+          {(hasPermission('GATEKEEPER', 'ASSIGN') || hasPermission('GATEKEEPER', 'REMOVE')) && (
             <button
               onClick={() => setIsGatekeeperModalOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 text-purple-700 text-xs sm:text-sm font-bold rounded-lg hover:bg-purple-100 transition shadow-sm"
@@ -1470,7 +1470,7 @@ const EventDetail = () => {
             </button>
           )}
 
-          {(hasPermission('CHECKIN', 'SCAN') || canRead('CHECKIN')) && (
+          {hasPermission('CHECKIN', 'SCAN') && (
             <button
               onClick={() => navigate(`/admin/checkin/${event.id}`)}
               className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 bg-purple-600 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-purple-700 transition shadow-sm"
@@ -1593,7 +1593,7 @@ const EventDetail = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {(hasPermission('PASS', 'ALLOT') || canUpdate('PASS') || canCreate('PASS_ALLOTMENT')) && (
+              {hasPermission('PASS_ALLOT', 'MANAGE') && (
                 <button
                   type="button"
                   onClick={() => setIsAllotModalOpen(true)}
@@ -1670,7 +1670,7 @@ const EventDetail = () => {
               <p className="text-xs text-gray-400 max-w-sm mx-auto">
                 Allot passes to representatives, student heads, or departments to monitor distribution and entry check-ins.
               </p>
-              {(hasPermission('PASS', 'ALLOT') || canUpdate('PASS') || canCreate('PASS_ALLOTMENT')) && (
+              {hasPermission('PASS_ALLOT', 'MANAGE') && (
                 <button
                   type="button"
                   onClick={() => setIsAllotModalOpen(true)}
@@ -1904,37 +1904,31 @@ const EventDetail = () => {
                 </button>
               )}
 
-              {(canUpdate('PASS') || hasPermission('PASS', 'VALIDITY')) && (
-                <button
-                  type="button"
-                  onClick={handleOpenValidityBulk}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold shadow-sm transition"
-                >
-                  <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Manage Validity
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleOpenValidityBulk}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-purple-50 border border-purple-200 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold shadow-sm transition"
+              >
+                <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Manage Validity
+              </button>
 
-              {canExport('PASS') && (
-                <button
-                  type="button"
-                  onClick={() => setIsBulkFullPassModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
-                >
-                  <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Bulk Full Pass (PDF)
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setIsBulkFullPassModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
+              >
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Bulk Full Pass (PDF)
+              </button>
 
-              {canExport('PASS') && (
-                <button
-                  type="button"
-                  onClick={() => setIsBulkDownloadOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
-                >
-                  <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Download
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setIsBulkDownloadOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
+              >
+                <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Download
+              </button>
 
-              {(hasPermission('PASS', 'ACTIVATE') || canUpdate('PASS')) && (
+              {hasPermission('PASS', 'ACTIVATE') && (
                 <button
                   type="button"
                   onClick={() => setIsBulkActivateOpen(true)}
@@ -1944,7 +1938,7 @@ const EventDetail = () => {
                 </button>
               )}
 
-              {(canUpdate('EVENT') || canRead('EVENT')) && (
+              {(hasPermission('GATEKEEPER', 'ASSIGN') || hasPermission('GATEKEEPER', 'REMOVE')) && (
                 <button
                   type="button"
                   onClick={() => setIsGatekeeperModalOpen(true)}
@@ -2055,16 +2049,16 @@ const EventDetail = () => {
                   setPage(0);
                 }}
                 className={`p-3 rounded-xl text-left transition-all duration-200 relative flex flex-col justify-between gap-2.5 group cursor-pointer border ${categoryFilter === 'ALL'
-                    ? 'border-purple-600 bg-purple-50/90 shadow-md ring-2 ring-purple-500/25 -translate-y-0.5'
-                    : 'border-gray-200 bg-white hover:border-purple-300 hover:bg-purple-50/20 hover:shadow-xs'
+                  ? 'border-purple-600 bg-purple-50/90 shadow-md ring-2 ring-purple-500/25 -translate-y-0.5'
+                  : 'border-gray-200 bg-white hover:border-purple-300 hover:bg-purple-50/20 hover:shadow-xs'
                   }`}
               >
                 <div className="flex items-start justify-between gap-2 w-full">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${categoryFilter === 'ALL'
-                          ? 'bg-purple-600 text-white shadow-xs'
-                          : 'bg-gray-100 text-gray-600 group-hover:bg-purple-100 group-hover:text-purple-700'
+                        ? 'bg-purple-600 text-white shadow-xs'
+                        : 'bg-gray-100 text-gray-600 group-hover:bg-purple-100 group-hover:text-purple-700'
                         }`}
                     >
                       <Layers className="w-4 h-4" />
@@ -2075,8 +2069,8 @@ const EventDetail = () => {
                       </h4>
                       <span
                         className={`inline-block font-mono text-[10px] font-bold px-1.5 py-0.2 rounded mt-0.5 ${categoryFilter === 'ALL'
-                            ? 'bg-purple-600 text-white'
-                            : 'bg-gray-100 text-gray-600'
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-gray-100 text-gray-600'
                           }`}
                       >
                         ALL
@@ -2131,8 +2125,8 @@ const EventDetail = () => {
                   </span>
                   <span
                     className={`text-[10px] font-semibold transition-colors ${categoryFilter === 'ALL'
-                        ? 'text-purple-700 font-bold'
-                        : 'text-gray-400 group-hover:text-purple-600'
+                      ? 'text-purple-700 font-bold'
+                      : 'text-gray-400 group-hover:text-purple-600'
                       }`}
                   >
                     {categoryFilter === 'ALL' ? 'Showing all ↓' : 'Show all'}
@@ -2258,8 +2252,8 @@ const EventDetail = () => {
                       </span>
                       <span
                         className={`text-[10px] font-semibold transition-colors ${isSelected
-                            ? 'text-purple-700 font-bold'
-                            : 'text-gray-400 group-hover:text-purple-600'
+                          ? 'text-purple-700 font-bold'
+                          : 'text-gray-400 group-hover:text-purple-600'
                           }`}
                       >
                         {isSelected ? 'Filtering table ↓' : 'Click to filter'}
@@ -2523,15 +2517,13 @@ const EventDetail = () => {
                     <span>pass(es) selected on this page / view</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    {(canUpdate('PASS') || hasPermission('PASS', 'VALIDITY')) && (
-                      <button
-                        type="button"
-                        onClick={handleOpenValidityBulk}
-                        className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-xs"
-                      >
-                        <Layers className="w-3.5 h-3.5" /> Set Validity
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleOpenValidityBulk}
+                      className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-xs"
+                    >
+                      <Layers className="w-3.5 h-3.5" /> Set Validity
+                    </button>
                     <button
                       type="button"
                       onClick={clearSelection}
@@ -2643,11 +2635,10 @@ const EventDetail = () => {
                               </span>
                               <div className="mt-0.5">
                                 <span
-                                  className={`inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
-                                    p.goodiesProvided
+                                  className={`inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-semibold px-1.5 py-0.2 rounded border ${p.goodiesProvided
                                       ? 'bg-purple-50 text-purple-700 border-purple-200'
                                       : 'bg-gray-100 text-gray-500 border-gray-200'
-                                  }`}
+                                    }`}
                                 >
                                   {p.goodiesProvided ? '🎁 Goodies' : 'No Goodies'}
                                 </span>
@@ -2703,7 +2694,7 @@ const EventDetail = () => {
                           )}
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3 text-right space-x-0.5 sm:space-x-1.5 whitespace-nowrap">
-                          {p.status === 'NOT_ACTIVATED' && (hasPermission('PASS', 'ACTIVATE') || canUpdate('PASS')) && (
+                          {p.status === 'NOT_ACTIVATED' && hasPermission('PASS', 'ACTIVATE') && (
                             <button
                               type="button"
                               onClick={() => handleOpenAdminActivate(p)}
@@ -2714,16 +2705,14 @@ const EventDetail = () => {
                             </button>
                           )}
 
-                          {(canUpdate('PASS') || hasPermission('PASS', 'VALIDITY')) && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenValidityForSingle(p)}
-                              className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] sm:text-xs font-semibold transition"
-                              title="Manage Event-Day Validity"
-                            >
-                              <Layers className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Validity</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenValidityForSingle(p)}
+                            className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] sm:text-xs font-semibold transition"
+                            title="Manage Event-Day Validity"
+                          >
+                            <Layers className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Validity</span>
+                          </button>
 
                           {/* Pass button: Opens action modal */}
                           {canRead('PASS') && (
@@ -2839,8 +2828,8 @@ const EventDetail = () => {
                     onClick={() => setPage(pageIndex)}
                     disabled={passesLoading}
                     className={`w-9 h-9 rounded-lg transition-all duration-200 text-xs font-bold shadow-sm ${page === pageIndex
-                        ? 'bg-gradient-to-br from-purple-600 to-purple-700 text-white border-purple-600 shadow-md hover:from-purple-700 hover:to-purple-800 transform hover:scale-105'
-                        : 'bg-white text-gray-700 border border-gray-300 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-gray-300 disabled:hover:text-gray-700'
+                      ? 'bg-gradient-to-br from-purple-600 to-purple-700 text-white border-purple-600 shadow-md hover:from-purple-700 hover:to-purple-800 transform hover:scale-105'
+                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-gray-300 disabled:hover:text-gray-700'
                       }`}
                   >
                     {pageIndex + 1}
@@ -3292,23 +3281,21 @@ const EventDetail = () => {
 
               {/* Print actions footer */}
               <div className="p-3 bg-gray-50 border-t flex justify-end gap-2">
-                {canExport('PASS') && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await generatePassesPdf([activeFullPass], event);
-                        toast.success(`Downloaded pass ${activeFullPass.passNumber} as PDF!`);
-                      } catch (e) {
-                        console.error('PDF error:', e);
-                        handlePrintSingleFullPass(activeFullPass);
-                      }
-                    }}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 transition shadow-xs"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Download Pass (PDF)
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await generatePassesPdf([activeFullPass], event);
+                      toast.success(`Downloaded pass ${activeFullPass.passNumber} as PDF!`);
+                    } catch (e) {
+                      console.error('PDF error:', e);
+                      handlePrintSingleFullPass(activeFullPass);
+                    }
+                  }}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 transition shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download Pass (PDF)
+                </button>
                 <button
                   type="button"
                   onClick={() => handlePrintSingleFullPass(activeFullPass)}
@@ -3726,9 +3713,8 @@ const EventDetail = () => {
                         onChange={handleAdminActivateFormChange}
                         disabled={adminActivating}
                         placeholder="Enter attendee full name"
-                        className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                          adminActivateErrors.fullName ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                        }`}
+                        className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${adminActivateErrors.fullName ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                          }`}
                       />
                       {adminActivateErrors.fullName && (
                         <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.fullName}</p>
@@ -3748,9 +3734,8 @@ const EventDetail = () => {
                           onChange={handleAdminActivateFormChange}
                           disabled={adminActivating}
                           placeholder="attendee@example.com"
-                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                            adminActivateErrors.email ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                          }`}
+                          className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${adminActivateErrors.email ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                            }`}
                         />
                         {adminActivateErrors.email && (
                           <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.email}</p>
@@ -3762,9 +3747,8 @@ const EventDetail = () => {
                           Mobile Number <span className="text-red-500">*</span>
                         </label>
                         <div
-                          className={`flex items-center border rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 ${
-                            adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300 bg-white'
-                          }`}
+                          className={`flex items-center border rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 ${adminActivateErrors.mobileNumber ? 'border-red-400 bg-red-50/40' : 'border-gray-300 bg-white'
+                            }`}
                         >
                           <span className="px-3 py-2 bg-gray-50 border-r border-gray-200 text-gray-700 select-none text-sm font-semibold shrink-0">
                             +91
@@ -3824,9 +3808,8 @@ const EventDetail = () => {
                                     }
                                   }}
                                   disabled={adminActivating}
-                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                                    adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                                  }`}
+                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                    }`}
                                 />
                               ) : field.fieldType === 'TEXTAREA' ? (
                                 <textarea
@@ -3843,9 +3826,8 @@ const EventDetail = () => {
                                     }
                                   }}
                                   disabled={adminActivating}
-                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                                    adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                                  }`}
+                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                    }`}
                                 />
                               ) : field.fieldType === 'SELECT' ? (
                                 <select
@@ -3860,9 +3842,8 @@ const EventDetail = () => {
                                     }
                                   }}
                                   disabled={adminActivating}
-                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
-                                    adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                                  }`}
+                                  className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${adminActivateErrors[field.fieldKey] ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                    }`}
                                 >
                                   <option value="">{field.placeholder || '-- Select an option --'}</option>
                                   {field.options?.map((opt, oIdx) => (
@@ -3944,9 +3925,8 @@ const EventDetail = () => {
                               onChange={handleAdminActivateFormChange}
                               disabled={adminActivating}
                               placeholder="e.g. ABC Engineering College"
-                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                                adminActivateErrors.college ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                              }`}
+                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${adminActivateErrors.college ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                }`}
                             />
                             {adminActivateErrors.college && (
                               <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.college}</p>
@@ -3964,9 +3944,8 @@ const EventDetail = () => {
                               onChange={handleAdminActivateFormChange}
                               disabled={adminActivating}
                               placeholder="e.g. B.Tech CSE"
-                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${
-                                adminActivateErrors.course ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
-                              }`}
+                              className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none ${adminActivateErrors.course ? 'border-red-400 bg-red-50/40' : 'border-gray-300'
+                                }`}
                             />
                             {adminActivateErrors.course && (
                               <p className="text-[11px] text-red-600 mt-1">{adminActivateErrors.course}</p>
