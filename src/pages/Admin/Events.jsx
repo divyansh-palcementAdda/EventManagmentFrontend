@@ -9,7 +9,7 @@ import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const Events = () => {
   const navigate = useNavigate();
-  const { canRead, canCreate, canUpdate, canDelete, hasPermission } = usePermissions();
+  const { canRead, canCreate, canUpdate, hasPermission } = usePermissions();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -278,7 +278,7 @@ const Events = () => {
               <Edit className="w-4 h-4 text-purple-600" />
             </button>
           )}
-          {canDelete('EVENT') && (
+          {hasPermission('EVENT', 'CANCEL') && (
             <button
               onClick={() => handleDeleteEvent(id)}
               className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"

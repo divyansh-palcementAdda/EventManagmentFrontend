@@ -22,9 +22,9 @@ import useScrollLock from '../../../hooks/useScrollLock';
 import { usePermissions } from '../../../permissionContext/permissionContext.jsx';
 
 const GatekeeperManagementModal = ({ isOpen, onClose, event, onGatekeepersChanged }) => {
-  const { canCreate, canUpdate } = usePermissions();
-  const canManageGatekeepers = canUpdate('EVENT');
-  const canCreateGatekeeper = canUpdate('EVENT') || canCreate('USER');
+  const { canCreate, canUpdate, hasPermission } = usePermissions();
+  const canManageGatekeepers = hasPermission('GATEKEEPER', 'ASSIGN') || hasPermission('GATEKEEPER', 'REMOVE') || canUpdate('EVENT');
+  const canCreateGatekeeper = hasPermission('GATEKEEPER', 'ASSIGN') || canUpdate('EVENT') || canCreate('USER');
   const [activeTab, setActiveTab] = useState('assigned'); // 'assigned', 'search_assign', 'create'
 
   // Assigned Gatekeepers State

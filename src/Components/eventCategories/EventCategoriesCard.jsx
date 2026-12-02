@@ -43,10 +43,10 @@ const parseCategoryList = (res) => {
 };
 
 const EventCategoriesCard = ({ eventId, eventCode, onCategoriesUpdated, configuredCategories = [] }) => {
-  const { canCreate, canUpdate } = usePermissions();
-  const canConfigureCategories = canUpdate('EVENT') || canCreate('EVENT_CATEGORY') || canCreate('PASS_CATEGORY');
-  const canEditCategories = canUpdate('EVENT') || canUpdate('EVENT_CATEGORY') || canUpdate('PASS_CATEGORY');
-  const canEditForm = canUpdate('EVENT') || canUpdate('EVENT_CATEGORY') || canUpdate('FORM_BUILDER');
+  const { canCreate, canUpdate, hasPermission } = usePermissions();
+  const canConfigureCategories = canUpdate('EVENT') || hasPermission('EVENT_CATEGORY', 'MANAGE') || canCreate('PASS_CATEGORY');
+  const canEditCategories = canUpdate('EVENT') || hasPermission('EVENT_CATEGORY', 'MANAGE') || canUpdate('PASS_CATEGORY');
+  const canEditForm = canUpdate('EVENT') || hasPermission('EVENT_CATEGORY', 'MANAGE') || canUpdate('REGISTRATION_FORM') || canCreate('REGISTRATION_FORM') || hasPermission('REGISTRATION_FORM', 'PUBLISH');
   const [eventCategories, setEventCategories] = useState([]);
   const [availableCategories, setAvailableCategories] = useState([]);
   const [loading, setLoading] = useState(false);

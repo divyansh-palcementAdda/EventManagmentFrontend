@@ -26,7 +26,8 @@ import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 const WalkInAdmission = () => {
   const { hasPermission } = usePermissions();
   const canAdmitWalkIn =
-    hasPermission('WALKIN', 'ADMIT') ||
+    hasPermission('WALKIN', 'REGISTER') ||
+    hasPermission('WALKIN', 'CHECKIN') ||
     hasPermission('CHECKIN', 'SCAN') ||
     hasPermission('PASS', 'ACTIVATE');
   const [events, setEvents] = useState([]);

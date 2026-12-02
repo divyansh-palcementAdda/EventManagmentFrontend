@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const AllUsers = () => {
-  const { canCreate, canUpdate, canDelete } = usePermissions();
+  const { canCreate, canUpdate, hasPermission } = usePermissions();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [selectedRole, setSelectedRole] = useState('');
@@ -267,7 +267,7 @@ const AllUsers = () => {
               <KeyRound className="w-4 h-4" />
             </button>
           )}
-          {canDelete('USER') && (
+          {hasPermission('USER', 'DISABLE') && (
             <button
               onClick={() => handleDeleteUser(row)}
               className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"

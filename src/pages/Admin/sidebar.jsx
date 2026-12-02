@@ -56,7 +56,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { id: 'events', label: 'Events', icon: Calendar, color: '#10b981', route: '/admin/events', permission: 'EVENT' },
     { id: 'categories', label: 'Pass Categories', icon: Tags, color: '#8b5cf6', route: '/admin/categories', permission: 'PASS_CATEGORY' },
     { id: 'checkin', label: 'Gate Scanner', icon: QrCode, color: '#ec4899', route: '/admin/checkin', permission: 'CHECKIN', action: 'SCAN' },
-    { id: 'walkin', label: 'Walk-In Admission', icon: UserPlus, color: '#f59e0b', route: '/admin/walkin', permission: 'WALKIN', action: 'ADMIT' },
+    { id: 'walkin', label: 'Walk-In Admission', icon: UserPlus, color: '#f59e0b', route: '/admin/walkin', permission: 'WALKIN', action: 'REGISTER' },
     { id: 'attendees', label: 'Attendees', icon: Users, color: '#3b82f6', route: '/admin/attendees', permission: 'ATTENDEE' },
     { id: 'users', label: 'Users', icon: Users, color: '#7c3aed', route: '/admin/users', permission: 'USER' },
     { id: 'roles', label: 'Roles & Permissions', icon: Shield, color: '#f59e0b', route: '/admin/roles', permission: 'ROLE' },

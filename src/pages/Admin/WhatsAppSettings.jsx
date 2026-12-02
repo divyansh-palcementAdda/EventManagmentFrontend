@@ -27,11 +27,11 @@ import whatsappService from '../../Api-Services/whatsappService';
 import { usePermissions } from '../../permissionContext/permissionContext.jsx';
 
 const WhatsAppSettings = () => {
-  const { canUpdate, hasPermission } = usePermissions();
-  const canUpdateWhatsApp = canUpdate('WHATSAPP');
-  const canTestWhatsApp = canUpdate('WHATSAPP') || hasPermission('WHATSAPP', 'TEST');
-  const canRetryWhatsApp = canUpdate('WHATSAPP') || hasPermission('WHATSAPP', 'RETRY');
-  const canResendWhatsApp = canUpdate('WHATSAPP') || hasPermission('WHATSAPP', 'RESEND');
+  const { hasPermission } = usePermissions();
+  const canUpdateWhatsApp = hasPermission('WHATSAPP', 'MANAGE');
+  const canTestWhatsApp = hasPermission('WHATSAPP', 'MANAGE') || hasPermission('WHATSAPP', 'SEND');
+  const canRetryWhatsApp = hasPermission('WHATSAPP', 'RETRY') || hasPermission('WHATSAPP', 'MANAGE');
+  const canResendWhatsApp = hasPermission('WHATSAPP', 'SEND') || hasPermission('WHATSAPP', 'RETRY');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);

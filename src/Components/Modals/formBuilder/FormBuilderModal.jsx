@@ -32,8 +32,8 @@ const FIELD_TYPES = [
 ];
 
 const FormBuilderModal = ({ isOpen, onClose, eventCategoryId, categoryName, onPublished }) => {
-  const { canUpdate } = usePermissions();
-  const canEditForm = canUpdate('EVENT') || canUpdate('EVENT_CATEGORY') || canUpdate('FORM_BUILDER');
+  const { canCreate, canUpdate, hasPermission } = usePermissions();
+  const canEditForm = canUpdate('EVENT') || hasPermission('EVENT_CATEGORY', 'MANAGE') || canUpdate('REGISTRATION_FORM') || canCreate('REGISTRATION_FORM') || hasPermission('REGISTRATION_FORM', 'PUBLISH');
   const [activeTab, setActiveTab] = useState('fields'); // 'fields', 'preview', 'history'
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
