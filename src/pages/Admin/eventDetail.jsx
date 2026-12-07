@@ -38,6 +38,7 @@ import {
   X,
   ExternalLink,
   FileSpreadsheet,
+  FileText,
   RefreshCw,
   Search,
   Filter,
@@ -220,6 +221,24 @@ const EventDetail = () => {
 
   // Attendee Details Modal
   const [selectedAttendeePass, setSelectedAttendeePass] = useState(null);
+  const [attendeeDetailsLoading, setAttendeeDetailsLoading] = useState(false);
+
+  const handleOpenAttendeeDetails = async (passItem) => {
+    if (!passItem) return;
+    setSelectedAttendeePass(passItem);
+    setAttendeeDetailsLoading(true);
+    try {
+      const res = await passService.getPassById(passItem.id);
+      const fullPass = res?.data || res;
+      if (fullPass && fullPass.id) {
+        setSelectedAttendeePass((prev) => (prev && prev.id === passItem.id ? { ...prev, ...fullPass } : prev));
+      }
+    } catch (error) {
+      console.error('Failed to refresh full pass attendee details:', error);
+    } finally {
+      setAttendeeDetailsLoading(false);
+    }
+  };
 
   // Admin Activation Modal
   const [adminActivatePass, setAdminActivatePass] = useState(null);
@@ -3078,7 +3097,7 @@ const EventDetail = () => {
                           {p.attendeeName ? (
                             <div
                               className="cursor-pointer group"
-                              onClick={() => setSelectedAttendeePass(p)}
+                              onClick={() => handleOpenAttendeeDetails(p)}
                               title="Click to view attendee details"
                             >
                               <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none group-hover:text-purple-700 transition-colors">{p.attendeeName}</div>
@@ -3893,9 +3912,95 @@ const EventDetail = () => {
       />
 
       {/* ATTENDEE DETAILS MODAL */}
-      {selectedAttendeePass && (
+      {selectedAttendeePass && (() => {
+        const contactLowerKeys = new Set([
+          'fullname', 'name', 'attendeename',
+          'email', 'attendeeemail', 'emailaddress',
+          'mobilenumber', 'mobile', 'phone', 'phonenumber', 'contactnumber',
+        ]);
+        const primaryValues = {
+          name: (selectedAttendeePass.attendeeName || '').trim(),
+          email: (selectedAttendeePass.attendeeEmail || '').trim().toLowerCase(),
+          mobile: (selectedAttendeePass.attendeeMobileNumber || '').trim(),
+        };
+
+        const rawFormDetails = Array.isArray(selectedAttendeePass.formDetails)
+          ? selectedAttendeePass.formDetails
+          : [];
+
+        const dynamicFromMap = (!rawFormDetails.length && selectedAttendeePass.dynamicAnswers && typeof selectedAttendeePass.dynamicAnswers === 'object')
+          ? Object.entries(selectedAttendeePass.dynamicAnswers).map(([k, v], idx) => ({
+              fieldKey: k,
+              label: k
+                .replace(/[_-]+/g, ' ')
+                .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+                .replace(/\b\w/g, (c) => c.toUpperCase()),
+              fieldType: 'TEXT',
+              value: v,
+              displayOrder: idx + 1,
+            }))
+          : [];
+
+        const combinedDetails = [...(rawFormDetails.length ? rawFormDetails : dynamicFromMap)];
+        const seenLowerKeys = new Set(
+          combinedDetails
+            .map((item) => (item.fieldKey || '').trim().toLowerCase())
+            .filter(Boolean)
+        );
+
+        const appendIfMissing = (keys, label, value, fieldType = 'TEXT') => {
+          if (value === null || value === undefined) return;
+          const strVal = String(value).trim();
+          if (!strVal) return;
+          if (keys.some((k) => seenLowerKeys.has(k))) return;
+          combinedDetails.push({
+            fieldKey: keys[0],
+            label,
+            fieldType,
+            value: strVal,
+            displayOrder: combinedDetails.length + 1,
+          });
+          keys.forEach((k) => seenLowerKeys.add(k));
+        };
+
+        const collegeVal = selectedAttendeePass.attendeeCollege || selectedAttendeePass.collegeName;
+        appendIfMissing(['college', 'collegename', 'institution', 'institute'], 'College / Institution', collegeVal);
+        if (
+          selectedAttendeePass.attendeeOrganization &&
+          selectedAttendeePass.attendeeOrganization.trim() !== (collegeVal || '').trim()
+        ) {
+          appendIfMissing(['organization', 'organisation', 'company'], 'Organization / Company', selectedAttendeePass.attendeeOrganization);
+        }
+        appendIfMissing(['course', 'degree', 'program'], 'Course / Degree', selectedAttendeePass.attendeeCourse);
+        appendIfMissing(['yearsemester', 'year', 'semester'], 'Year / Semester', selectedAttendeePass.attendeeYearSemester);
+        appendIfMissing(['studentid', 'rollno', 'rollnumber'], 'Student ID / Roll No', selectedAttendeePass.attendeeStudentId);
+        appendIfMissing(['designation', 'title', 'role'], 'Designation / Title', selectedAttendeePass.attendeeDesignation);
+        appendIfMissing(['allottedto'], 'Allotted To', selectedAttendeePass.allottedTo);
+
+        const submittedExtraDetails = combinedDetails.filter((item) => {
+          const val = item?.value !== null && item?.value !== undefined ? String(item.value).trim() : '';
+          if (!val) return false;
+          const lk = (item.fieldKey || '').trim().toLowerCase();
+          if (contactLowerKeys.has(lk)) {
+            if ((lk === 'fullname' || lk === 'name' || lk === 'attendeename') && val === primaryValues.name) return false;
+            if ((lk === 'email' || lk === 'attendeeemail' || lk === 'emailaddress') && val.toLowerCase() === primaryValues.email) return false;
+            if ((lk === 'mobilenumber' || lk === 'mobile' || lk === 'phone' || lk === 'phonenumber' || lk === 'contactnumber') && val === primaryValues.mobile) return false;
+          }
+          return true;
+        });
+
+        const formatDetailValue = (item) => {
+          const val = String(item.value ?? '').trim();
+          if (item.fieldType === 'CHECKBOX') {
+            if (val.toLowerCase() === 'true') return 'Yes';
+            if (val.toLowerCase() === 'false') return 'No';
+          }
+          return val;
+        };
+
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-100 overflow-hidden max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-gray-100 overflow-hidden max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="p-4 bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -3926,7 +4031,7 @@ const EventDetail = () => {
                 <div className="text-right">
                   <p className="text-[10px] font-semibold text-purple-500 uppercase tracking-wider">Category</p>
                   <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                    {selectedAttendeePass.category || 'GENERAL'}
+                    {selectedAttendeePass.categoryName || selectedAttendeePass.category || 'GENERAL'}
                   </span>
                 </div>
               </div>
@@ -3976,34 +4081,55 @@ const EventDetail = () => {
                       </div>
                     </div>
                   )}
+                </div>
+              </div>
 
-                  {/* College / Organization */}
-                  {selectedAttendeePass.collegeName && (
-                    <div className="flex items-start gap-3 p-3">
-                      <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
-                        <Shield className="w-3.5 h-3.5 text-amber-600" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">College / Organization</p>
-                        <p className="text-sm text-gray-800 break-words">{selectedAttendeePass.collegeName}</p>
-                      </div>
-                    </div>
-                  )}
+              {/* Dynamic Form & Profile Details */}
+              {(attendeeDetailsLoading || submittedExtraDetails.length > 0) && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-purple-600" /> Registration Form Details
+                    </h4>
+                    {attendeeDetailsLoading && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-purple-600">
+                        <Loader2 className="w-3 h-3 animate-spin" /> Syncing
+                      </span>
+                    )}
+                  </div>
 
-                  {/* Allotted To */}
-                  {selectedAttendeePass.allottedTo && (
-                    <div className="flex items-start gap-3 p-3">
-                      <div className="w-7 h-7 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
-                        <Tags className="w-3.5 h-3.5 text-indigo-600" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Allotted To</p>
-                        <p className="text-sm text-gray-800">{selectedAttendeePass.allottedTo}</p>
-                      </div>
+                  {submittedExtraDetails.length > 0 && (
+                    <div className="bg-gray-50 rounded-xl border border-gray-200 divide-y divide-gray-100">
+                      {submittedExtraDetails.map((field) => {
+                        const displayVal = formatDetailValue(field);
+                        const isUrl = field.fieldType === 'URL' || /^https?:\/\//i.test(displayVal);
+                        return (
+                          <div key={field.fieldKey} className="px-3.5 py-2.5 flex flex-col gap-0.5">
+                            <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                              {field.label || field.fieldKey}
+                            </span>
+                            {isUrl ? (
+                              <a
+                                href={displayVal}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sm text-purple-700 hover:underline break-all inline-flex items-center gap-1"
+                              >
+                                {displayVal}
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            ) : (
+                              <p className="text-sm font-medium text-gray-800 break-words whitespace-pre-wrap">
+                                {displayVal}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
-              </div>
+              )}
 
               {/* Status & Check-In Info */}
               <div className="space-y-3">
@@ -4065,6 +4191,13 @@ const EventDetail = () => {
                 </div>
               )}
 
+              {selectedAttendeePass.activatedAt && (
+                <div className="flex items-center justify-between px-3 py-2.5 bg-gray-50 rounded-xl border border-gray-200 text-xs">
+                  <span className="text-gray-500 font-semibold uppercase tracking-wider">Activated At</span>
+                  <span className="font-medium text-gray-800">{formatDateTime(selectedAttendeePass.activatedAt)}</span>
+                </div>
+              )}
+
               {/* Sequence */}
               {selectedAttendeePass.sequenceNumber && (
                 <div className="flex items-center justify-between px-3 py-2.5 bg-gray-50 rounded-xl border border-gray-200 text-xs">
@@ -4086,7 +4219,8 @@ const EventDetail = () => {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ADMIN PASS ACTIVATION MODAL */}
       {adminActivatePass && (() => {

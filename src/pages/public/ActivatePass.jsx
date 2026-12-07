@@ -535,32 +535,33 @@ const ActivatePass = () => {
       const response = await passService.activatePass(payload);
       const resData = response.data || response;
       setActivationResult(resData);
-
-      // Generate pass image and upload to backend for WhatsApp delivery
-      setIsGeneratingImage(true);
-      try {
-        const fullPassData = {
-          ...passData,
-          passNumber: resData.passNumber || passData.passNumber,
-          sequenceNumber: resData.sequenceNumber || passData.sequenceNumber,
-          category: resData.category || passData.category,
-          categoryName: resData.categoryName || passData.categoryName,
-        };
-        const blob = await generatePassImageBlob(fullPassData, resData);
-        const dataUrl = URL.createObjectURL(blob);
-        setPassImagePreview(dataUrl);
-
-        if (resData.id) {
-          await passService.uploadPassImage(resData.id, blob);
-        }
-      } catch (imgErr) {
-        console.warn('Pass image generation warning (non-blocking):', imgErr);
-      } finally {
-        setIsGeneratingImage(false);
-      }
-
       setPageState(PAGE_STATES.ACTIVATION_SUCCESS);
       toast.success('Your event pass has been successfully activated!');
+
+      // Generate preview image and upload in the background without blocking activation UX
+      setIsGeneratingImage(true);
+      (async () => {
+        try {
+          const fullPassData = {
+            ...passData,
+            passNumber: resData.passNumber || passData.passNumber,
+            sequenceNumber: resData.sequenceNumber || passData.sequenceNumber,
+            category: resData.category || passData.category,
+            categoryName: resData.categoryName || passData.categoryName,
+          };
+          const blob = await generatePassImageBlob(fullPassData, resData);
+          const dataUrl = URL.createObjectURL(blob);
+          setPassImagePreview(dataUrl);
+
+          if (resData.id) {
+            await passService.uploadPassImage(resData.id, blob);
+          }
+        } catch (imgErr) {
+          console.warn('Pass image generation warning (non-blocking):', imgErr);
+        } finally {
+          setIsGeneratingImage(false);
+        }
+      })();
     } catch (err) {
       console.error('Activation failure:', err);
       // Return to READY_FOR_ACTIVATION so the form remains open and inputs are preserved
