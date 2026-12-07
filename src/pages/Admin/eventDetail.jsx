@@ -8,6 +8,7 @@ import passAllotmentService from '../../Api-Services/passAllotmentService';
 import EventCategoriesCard from '../../Components/eventCategories/EventCategoriesCard';
 import BulkDownloadPassesModal from '../../Components/Modals/passes/BulkDownloadPassesModal';
 import BulkFullPassDownloadModal from '../../Components/Modals/passes/BulkFullPassDownloadModal';
+import ExportPassesExcelModal from '../../Components/Modals/passes/ExportPassesExcelModal';
 import BulkDownloadPass, { backpass, formatPassDisplayDate } from '../../Components/emailPass/bulkDownloadpass';
 import BulkActivationModal from '../../Components/Modals/passes/BulkActivationModal';
 import ManagePassValidityModal from '../../Components/Modals/passes/ManagePassValidityModal';
@@ -193,6 +194,7 @@ const EventDetail = () => {
   // Modals State
   const [isBulkDownloadOpen, setIsBulkDownloadOpen] = useState(false);
   const [isBulkFullPassModalOpen, setIsBulkFullPassModalOpen] = useState(false);
+  const [isExcelExportOpen, setIsExcelExportOpen] = useState(false);
   const [isBulkActivateOpen, setIsBulkActivateOpen] = useState(false);
   const [isValidityModalOpen, setIsValidityModalOpen] = useState(false);
   const [singlePassForValidity, setSinglePassForValidity] = useState(null);
@@ -1936,6 +1938,14 @@ const EventDetail = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg text-xs font-bold shadow-sm transition"
               >
                 <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-600" /> Bulk Download
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsExcelExportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold shadow-sm transition"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" /> Download Excel
               </button>
 
               {hasPermission('PASS', 'ACTIVATE') && (
@@ -3828,6 +3838,26 @@ const EventDetail = () => {
         eventDays={eventDays}
         categories={availableCategories}
         totalAvailable={totalElements}
+      />
+
+      {/* EXPORT PASSES TO EXCEL (.XLSX) MODAL */}
+      <ExportPassesExcelModal
+        isOpen={isExcelExportOpen}
+        onClose={() => setIsExcelExportOpen(false)}
+        event={event}
+        eventDays={eventDays}
+        categories={availableCategories}
+        dayCombinations={passStats?.dayCombinationStats || []}
+        currentTableFilters={{
+          categoryFilter,
+          statusFilter,
+          checkInFilter,
+          dayFilter,
+          exactDayComboFilter,
+          fromSeqFilter,
+          toSeqFilter,
+          searchQuery,
+        }}
       />
 
       {/* BULK ACTIVATION FROM EXCEL MODAL */}
