@@ -22,6 +22,7 @@ import {
   QrCode,
   GraduationCap,
   Ticket,
+  FileText,
 } from 'lucide-react';
 import { Button } from '../../../Components/reusable';
 import { usePermissions } from '../../../permissionContext/permissionContext.jsx';
@@ -349,6 +350,32 @@ const AttendeeDetail = () => {
               <label className="text-xs text-gray-500">Student ID / Roll No</label>
               <p className="text-sm font-medium text-gray-900 font-mono">{attendee.studentId || '-'}</p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Submitted Registration Form Details Card */}
+      {Array.isArray(attendee.formDetails) && attendee.formDetails.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-4">
+          <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+            <FileText className="w-4 h-4 text-purple-600" />
+            Submitted Registration Form Details
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {attendee.formDetails.map((field) => {
+              const rawVal = field?.value !== null && field?.value !== undefined ? String(field.value).trim() : '';
+              if (!rawVal) return null;
+              const displayVal =
+                field.fieldType === 'CHECKBOX' && (rawVal.toLowerCase() === 'true' || rawVal.toLowerCase() === 'false')
+                  ? (rawVal.toLowerCase() === 'true' ? 'Yes' : 'No')
+                  : rawVal;
+              return (
+                <div key={field.fieldKey} className="space-y-1">
+                  <label className="text-xs text-gray-500">{field.label || field.fieldKey}</label>
+                  <p className="text-sm font-medium text-gray-900 break-words whitespace-pre-wrap">{displayVal}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
