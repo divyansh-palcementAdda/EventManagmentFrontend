@@ -34,6 +34,7 @@ const Input = ({
         <input
           type={type}
           id={id}
+          name={id}
           value={value}
           onChange={onChange}
           disabled={disabled}
