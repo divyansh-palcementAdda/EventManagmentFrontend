@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 const Pagination = ({
   currentPage,
@@ -6,11 +6,22 @@ const Pagination = ({
   onPageChange,
   className = '',
   totalElements = 0,
-  pageSize = 20,
+  pageSize = 10,
   onPageSizeChange,
   pageSizes = [10, 20, 50, 100],
   itemName = 'items'
 }) => {
+  const [jumpValue, setJumpValue] = useState('');
+
+  const handleJump = (e) => {
+    e.preventDefault();
+    const page = parseInt(jumpValue, 10);
+    if (!isNaN(page) && page >= 1 && page <= totalPages) {
+      onPageChange(page);
+    }
+    setJumpValue('');
+  };
+
   const getPageNumbers = () => {
     const pages = [];
     const maxVisible = 5;
@@ -74,7 +85,7 @@ const Pagination = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 flex-wrap">
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
@@ -103,6 +114,28 @@ const Pagination = ({
         >
           Next
         </button>
+
+        {/* Jump to page */}
+        {totalPages > 5 && (
+          <form onSubmit={handleJump} className="flex items-center gap-1.5 ml-2">
+            <span className="text-xs text-gray-500 whitespace-nowrap">Go to:</span>
+            <input
+              type="number"
+              min={1}
+              max={totalPages}
+              value={jumpValue}
+              onChange={(e) => setJumpValue(e.target.value)}
+              placeholder="Page"
+              className="w-16 h-9 px-2 text-xs text-center border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 shadow-sm"
+            />
+            <button
+              type="submit"
+              className="px-3 py-2 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors shadow-sm"
+            >
+              Go
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
