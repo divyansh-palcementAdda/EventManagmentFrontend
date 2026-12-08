@@ -99,6 +99,7 @@ const API_ROUTES = {
     SYNC: '/checkin/sync',
     MANIFEST: '/checkin/events/:eventId/manifest',
     MANIFEST_STATUS: '/checkin/events/:eventId/manifest/status',
+    GOODIES_REPORT: '/checkin/goodies/report',
   },
 
   // Pass Allotments Endpoints
@@ -159,6 +160,13 @@ const API_ROUTES = {
     MANUAL_RESEND: (id) => `/whatsapp/outbox/${id}/manual-resend`,
     RECONCILE: (id) => `/whatsapp/outbox/${id}/reconcile`,
     SEND_TEMPLATE: '/whatsapp/send-template',
+    CERTIFICATES: '/whatsapp/certificates',
+    CERTIFICATE_RESEND: (id) => `/whatsapp/certificates/${id}/resend`,
+  },
+
+  // Participation Certificates
+  CERTIFICATES: {
+    DOWNLOAD: (passId) => `/certificates/${passId}/download`,
   },
 };
 

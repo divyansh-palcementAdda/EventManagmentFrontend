@@ -241,6 +241,9 @@ export async function savePassCacheBatch(staffUserId, eventId, passes, manifestV
       validDayIds: p.validDayIds || [],
       checkedInDayIds: p.checkedInDayIds || [],
       goodiesProvidedDayIds: p.goodiesProvidedDayIds || [],
+      goodiesAlreadyProvidedForAttendee: Boolean(p.goodiesAlreadyProvidedForAttendee),
+      attendeeGoodiesProvidedAt: p.attendeeGoodiesProvidedAt || null,
+      attendeeGoodiesProvidedByName: p.attendeeGoodiesProvidedByName || null,
       manifestVersion,
       syncedAt,
       expiresAt,
@@ -319,6 +322,7 @@ export async function updateCachedPassCheckInState(staffUserId, eventId, passId,
       const goodiesDays = new Set(existing.goodiesProvidedDayIds || []);
       goodiesDays.add(dayId);
       existing.goodiesProvidedDayIds = Array.from(goodiesDays);
+      existing.goodiesAlreadyProvidedForAttendee = true;
     }
     store.put(existing);
   }

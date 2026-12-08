@@ -170,31 +170,56 @@ const parseBotsenseTemplate = (tpl) => {
   let headerType = String(
     tpl.headerType ||
       tpl.header_type ||
+      tpl.headerFormat ||
+      tpl.header_format ||
+      tpl.mediaType ||
+      tpl.media_type ||
       headerComp?.format ||
       headerComp?.header_type ||
+      headerComp?.headerType ||
+      (tpl.header && typeof tpl.header === 'object' ? tpl.header.format || tpl.header.type : '') ||
+      (headerComp?.example?.header_handle ? 'IMAGE' : '') ||
       'NONE'
   ).toUpperCase();
+  if (headerType === 'MEDIA') {
+    headerType = 'IMAGE';
+  } else if (!['IMAGE', 'VIDEO', 'DOCUMENT', 'TEXT', 'NONE'].includes(headerType)) {
+    headerType = 'NONE';
+  }
   if (headerType === 'NONE') {
-    const tt = String(tpl.templateType || tpl.template_type || '').toUpperCase();
+    const tt = String(tpl.templateType || tpl.template_type || tpl.type || '').toUpperCase();
     if (tt === 'IMAGE' || tt === 'MEDIA') headerType = 'IMAGE';
     else if (tt === 'DOCUMENT' || tt === 'VIDEO') headerType = tt;
   }
   if (headerType === 'NONE' && (tpl.name === 'rcf_activation_01' || tpl.name === 'rcf_activation_pass')) {
     headerType = 'IMAGE';
   }
-  const headerText = tpl.header || headerComp?.text || '';
+  const headerText =
+    (tpl.header && typeof tpl.header === 'object' ? tpl.header.text : tpl.header) ||
+    tpl.header_text ||
+    tpl.headerText ||
+    headerComp?.text ||
+    '';
   const headerNeedsParam = headerType === 'TEXT' && /\{\{\s*[a-zA-Z0-9_]+\s*\}\}/.test(headerText);
-  const bodyText = tpl.body || bodyComp?.text || '';
+  const bodyText =
+    (tpl.body && typeof tpl.body === 'object' ? tpl.body.text : tpl.body) ||
+    tpl.body_text ||
+    tpl.bodyText ||
+    bodyComp?.text ||
+    '';
   const footerText = tpl.footer || footerComp?.text || '';
 
   const seenKeys = new Set();
-  const placeholderKeys = [];
+  let placeholderKeys = [];
   for (const m of bodyText.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)) {
     const key = m[1];
     if (!seenKeys.has(key)) {
       seenKeys.add(key);
       placeholderKeys.push(key);
     }
+  }
+  if (placeholderKeys.length > 0 && placeholderKeys.every((k) => /^\d+$/.test(k))) {
+    placeholderKeys = [...placeholderKeys].sort((a, b) => Number(a) - Number(b));
   }
 
   // Fallback for known templates if Botsense returned empty body metadata
@@ -204,9 +229,7 @@ const parseBotsenseTemplate = (tpl) => {
     placeholderKeys.push('1', '2', '3');
   }
 
-  const isNamedFormat =
-    String(tpl.parameterFormat || tpl.parameter_format || '').toUpperCase() === 'NAMED' ||
-    placeholderKeys.some((k) => !/^\d+$/.test(k));
+  const isNamedFormat = placeholderKeys.some((k) => !/^\d+$/.test(k));
 
   const rawButtons = Array.isArray(tpl.buttons)
     ? tpl.buttons
@@ -645,6 +668,10 @@ const WhatsAppSendModalContent = ({ onClose, recipient, event }) => {
     }
     if (parsedTemplate.headerType === 'IMAGE' && !usePassImageHeader && !headerValue.trim()) {
       toast.error('Please attach the pass image or provide a valid HTTPS image URL for this template.');
+      return;
+    }
+    if ((parsedTemplate.headerType === 'VIDEO' || parsedTemplate.headerType === 'DOCUMENT') && !headerValue.trim()) {
+      toast.error(`Please provide a valid HTTPS ${parsedTemplate.headerType.toLowerCase()} URL for this template.`);
       return;
     }
 

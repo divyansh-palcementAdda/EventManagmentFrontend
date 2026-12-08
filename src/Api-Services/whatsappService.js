@@ -132,6 +132,42 @@ export const whatsappService = {
       throw error.response?.data || error;
     }
   },
+
+  // List 1-hour delayed participation certificate delivery jobs
+  getCertificateJobs: async (params = {}) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CERTIFICATES, { params });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Manually resend incomplete/failed participation certificate delivery channels
+  resendCertificateJob: async (jobId, includeWhatsAppIfUnknown = false) => {
+    try {
+      const response = await axiosInstance.post(
+        API_ROUTES.WHATSAPP.CERTIFICATE_RESEND(jobId),
+        null,
+        { params: { includeWhatsAppIfUnknown } }
+      );
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  // Download generated participation certificate PDF (authenticated)
+  downloadCertificatePdf: async (passId) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.CERTIFICATES.DOWNLOAD(passId), {
+        responseType: 'blob',
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
 };
 
 export default whatsappService;

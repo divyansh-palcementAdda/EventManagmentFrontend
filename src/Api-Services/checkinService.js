@@ -132,6 +132,16 @@ export const checkinService = {
       throw error.response?.data || error;
     }
   },
+
+  // Fetch deduplicated unique attendee goodies report for an event
+  getGoodiesReport: async (eventId) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.CHECKIN.GOODIES_REPORT, { params: { eventId } });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
 };
 
 export default checkinService;

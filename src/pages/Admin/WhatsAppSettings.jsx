@@ -21,6 +21,8 @@ import {
   Zap,
   RotateCcw,
   X,
+  Award,
+  Download,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import whatsappService from '../../Api-Services/whatsappService';
@@ -45,6 +47,7 @@ const WhatsAppSettings = () => {
     otpVerificationEnabled: false,
     passActivationNotificationEnabled: false,
     eventReminderEnabled: false,
+    certificateNotificationEnabled: false,
     fromNumberId: 'f401f874-6837-4091-b6a9-76d5c8031b21',
     connectedPhoneNumber: '919039035431',
     displayName: 'Renaissance University',
@@ -56,6 +59,9 @@ const WhatsAppSettings = () => {
     eventReminderTemplateLanguage: 'en',
     reminderTemplateName: 'reminder_rcf',
     reminderTemplateLanguage: 'en',
+    certificateTemplateName: 'rcf_certificate_01',
+    certificateTemplateLanguage: 'en',
+    certificateDelayMinutes: 60,
     reminderLeadHours: 24,
     lastConnectedStatus: 'UNKNOWN',
     lastTestedAt: null,
@@ -77,12 +83,35 @@ const WhatsAppSettings = () => {
   const [logTotalElements, setLogTotalElements] = useState(0);
   const [jumpToLogPage, setJumpToLogPage] = useState('');
 
+  // Participation Certificate Jobs State
+  const [certJobs, setCertJobs] = useState([]);
+  const [certJobsLoading, setCertJobsLoading] = useState(false);
+  const [certPage, setCertPage] = useState(0);
+  const [certTotalPages, setCertTotalPages] = useState(0);
+  const [resendingCertId, setResendingCertId] = useState(null);
+
+  const fetchCertificateJobs = useCallback(async (page = 0) => {
+    setCertJobsLoading(true);
+    try {
+      const res = await whatsappService.getCertificateJobs({ page, size: 10 });
+      const pageData = res.data || res;
+      setCertJobs(pageData.content || []);
+      setCertTotalPages(pageData.totalPages || pageData.page?.totalPages || 0);
+      setCertPage(page);
+    } catch (err) {
+      console.error('Failed to fetch certificate jobs:', err);
+    } finally {
+      setCertJobsLoading(false);
+    }
+  }, []);
+
   // Initial Fetch
   useEffect(() => {
     fetchSettings();
     fetchTemplates();
     fetchLogs();
-  }, []);
+    fetchCertificateJobs(0);
+  }, [fetchCertificateJobs]);
 
   const fetchSettings = async () => {
     setLoading(true);
@@ -95,6 +124,7 @@ const WhatsAppSettings = () => {
           otpVerificationEnabled: Boolean(data.otpVerificationEnabled),
           passActivationNotificationEnabled: Boolean(data.passActivationNotificationEnabled),
           eventReminderEnabled: Boolean(data.eventReminderEnabled),
+          certificateNotificationEnabled: Boolean(data.certificateNotificationEnabled),
           fromNumberId: data.fromNumberId || 'f401f874-6837-4091-b6a9-76d5c8031b21',
           connectedPhoneNumber: data.connectedPhoneNumber || '919039035431',
           displayName: data.displayName || 'Renaissance University',
@@ -106,6 +136,12 @@ const WhatsAppSettings = () => {
           eventReminderTemplateLanguage: data.eventReminderTemplateLanguage || data.reminderTemplateLanguage || 'en',
           reminderTemplateName: data.eventReminderTemplateName || data.reminderTemplateName || 'reminder_rcf',
           reminderTemplateLanguage: data.eventReminderTemplateLanguage || data.reminderTemplateLanguage || 'en',
+          certificateTemplateName: data.certificateTemplateName || 'rcf_certificate_01',
+          certificateTemplateLanguage: data.certificateTemplateLanguage || 'en',
+          certificateDelayMinutes:
+            typeof data.certificateDelayMinutes === 'number' && data.certificateDelayMinutes >= 0
+              ? data.certificateDelayMinutes
+              : 60,
           reminderLeadHours: data.reminderLeadHours || 24,
           lastConnectedStatus: data.lastConnectedStatus || 'UNKNOWN',
           lastTestedAt: data.lastTestedAt,
@@ -158,6 +194,36 @@ const WhatsAppSettings = () => {
     }
   };
 
+  const handleResendCertificate = async (job) => {
+    setResendingCertId(job.id);
+    try {
+      const includeUnknown = job.whatsappStatus === 'UNKNOWN';
+      const res = await whatsappService.resendCertificateJob(job.id, includeUnknown);
+      toast.success(res.message || 'Certificate delivery re-queued');
+      fetchCertificateJobs(certPage);
+    } catch (err) {
+      toast.error(err.message || 'Failed to resend certificate');
+    } finally {
+      setResendingCertId(null);
+    }
+  };
+
+  const handleDownloadCertificate = async (passId, passNumber) => {
+    try {
+      const blob = await whatsappService.downloadCertificatePdf(passId);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = passNumber ? `certificate-${passNumber}.pdf` : 'certificate.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(err.message || 'Failed to download certificate PDF');
+    }
+  };
+
   const handleRetryFailedMessages = async () => {
     setRetryingFailed(true);
     try {
@@ -198,6 +264,7 @@ const WhatsAppSettings = () => {
         otpVerificationEnabled: settings.otpVerificationEnabled,
         passActivationNotificationEnabled: settings.passActivationNotificationEnabled,
         eventReminderEnabled: settings.eventReminderEnabled,
+        certificateNotificationEnabled: settings.certificateNotificationEnabled,
         fromNumberId: settings.fromNumberId,
         connectedPhoneNumber: settings.connectedPhoneNumber,
         displayName: settings.displayName,
@@ -209,6 +276,12 @@ const WhatsAppSettings = () => {
         eventReminderTemplateLanguage: reminderLang,
         reminderTemplateName: reminderTpl,
         reminderTemplateLanguage: reminderLang,
+        certificateTemplateName: settings.certificateTemplateName || 'rcf_certificate_01',
+        certificateTemplateLanguage: settings.certificateTemplateLanguage || 'en',
+        certificateDelayMinutes: (() => {
+          const parsed = parseInt(settings.certificateDelayMinutes, 10);
+          return Number.isNaN(parsed) ? 60 : Math.min(10080, Math.max(0, parsed));
+        })(),
         reminderLeadHours: parseInt(settings.reminderLeadHours, 10) || 24,
       };
 
@@ -413,7 +486,7 @@ const WhatsAppSettings = () => {
         </div>
       </div>
 
-      {/* 3 INDEPENDENT FEATURE TOGGLE CARDS */}
+      {/* 4 INDEPENDENT FEATURE TOGGLE CARDS */}
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500">
@@ -424,7 +497,7 @@ const WhatsAppSettings = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {/* Card 1: OTP Verification */}
           <div
             className={`bg-white border rounded-2xl p-5 shadow-xs flex flex-col justify-between transition-all ${
@@ -618,6 +691,111 @@ const WhatsAppSettings = () => {
                   ))}
                 </select>
                 <p className="text-[10px] text-gray-400">Dispatches {settings.reminderLeadHours}h before event starts.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 4: Participation Certificates (1 Hour Post Check-In) */}
+          <div
+            className={`bg-white border rounded-2xl p-5 shadow-xs flex flex-col justify-between transition-all ${
+              settings.certificateNotificationEnabled
+                ? 'border-emerald-300 ring-2 ring-emerald-500/10'
+                : 'border-gray-200 opacity-90'
+            }`}
+          >
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-gray-900">Participation Certificates</h3>
+                    <span className="text-[10px] text-gray-400 font-medium">
+                      {Number(settings.certificateDelayMinutes ?? 60) === 0
+                        ? 'Immediate Post-Check-In PDF'
+                        : `${settings.certificateDelayMinutes ?? 60}m Post-Check-In PDF`}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggleSwitch('certificateNotificationEnabled')}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    settings.certificateNotificationEnabled ? 'bg-emerald-600' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      settings.certificateNotificationEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Automatically generates personalized certificate PDFs and delivers them via Email and WhatsApp{' '}
+                {Number(settings.certificateDelayMinutes ?? 60) === 0
+                  ? 'immediately'
+                  : `${settings.certificateDelayMinutes ?? 60} minute${Number(settings.certificateDelayMinutes ?? 60) === 1 ? '' : 's'}`}{' '}
+                after successful check-in.
+              </p>
+
+              <div className="space-y-2 pt-2 border-t border-gray-100">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-bold text-gray-700">
+                    Certificate Template
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-gray-400">Delay (mins):</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="10080"
+                      disabled={!canUpdateWhatsApp}
+                      value={settings.certificateDelayMinutes ?? 60}
+                      onChange={(e) => setSettings({ ...settings, certificateDelayMinutes: e.target.value })}
+                      className="w-16 px-1.5 py-0.5 border border-gray-200 rounded text-center text-xs font-mono font-bold disabled:bg-gray-100"
+                    />
+                  </div>
+                </div>
+                <select
+                  value={settings.certificateTemplateName || 'rcf_certificate_01'}
+                  onChange={(e) => setSettings({ ...settings, certificateTemplateName: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                >
+                  {(() => {
+                    const isDocTpl = (t) => {
+                      const direct = String(t.header_type || t.headerType || '').toUpperCase();
+                      if (direct === 'DOCUMENT') return true;
+                      const comps = Array.isArray(t.components) ? t.components : [];
+                      return comps.some(
+                        (c) =>
+                          String(c.type || '').toUpperCase() === 'HEADER' &&
+                          String(c.format || c.header_type || c.headerType || c.media_type || '').toUpperCase() ===
+                            'DOCUMENT'
+                      );
+                    };
+                    const docTemplates = templates.filter(isDocTpl);
+                    const hasDefaultInList = docTemplates.some((t) => t.name === 'rcf_certificate_01');
+                    return (
+                      <>
+                        {!hasDefaultInList && (
+                          <option value="rcf_certificate_01">rcf_certificate_01 (DOCUMENT • 3 vars)</option>
+                        )}
+                        {docTemplates.map((t) => (
+                          <option key={t.id || t.name} value={t.name}>
+                            {t.name} ({t.language}) • DOCUMENT
+                          </option>
+                        ))}
+                      </>
+                    );
+                  })()}
+                </select>
+                <p className="text-[10px] text-gray-400">
+                  Requires an APPROVED Botsense DOCUMENT template for WhatsApp; Email certificate delivery & delay work regardless.
+                </p>
               </div>
             </div>
           </div>
@@ -978,6 +1156,155 @@ const WhatsAppSettings = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* PARTICIPATION CERTIFICATE DELIVERY QUEUE (1h Post-Check-In) */}
+      <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden">
+        <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
+              <Award className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-gray-900">Certificate Delivery Monitor</h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Independent Email and WhatsApp PDF delivery state scheduled{' '}
+                {Number(settings.certificateDelayMinutes ?? 60) === 0
+                  ? 'immediately'
+                  : `${settings.certificateDelayMinutes ?? 60} min`}{' '}
+                after check-in.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchCertificateJobs(certPage)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${certJobsLoading ? 'animate-spin' : ''}`} />
+            Refresh Queue
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="bg-gray-50/80 border-b border-gray-200 text-gray-500 font-semibold uppercase tracking-wider text-[11px]">
+                <th className="px-5 py-3">Attendee</th>
+                <th className="px-5 py-3">Pass #</th>
+                <th className="px-5 py-3">Scheduled Dispatch</th>
+                <th className="px-5 py-3">Email</th>
+                <th className="px-5 py-3">WhatsApp</th>
+                <th className="px-5 py-3">Overall</th>
+                <th className="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {certJobsLoading ? (
+                <tr>
+                  <td colSpan="7" className="px-5 py-8 text-center text-gray-500">
+                    <RefreshCw className="w-5 h-5 animate-spin mx-auto text-emerald-600 mb-2" />
+                    Loading certificate delivery queue...
+                  </td>
+                </tr>
+              ) : certJobs.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="px-5 py-8 text-center text-gray-400">
+                    No participation certificate jobs scheduled yet.
+                  </td>
+                </tr>
+              ) : (
+                certJobs.map((job) => (
+                  <tr key={job.id} className="hover:bg-gray-50/80 transition-colors">
+                    <td className="px-5 py-3">
+                      <div className="font-semibold text-gray-900">{job.attendeeName}</div>
+                      <div className="text-[11px] text-gray-400">{job.recipientEmail || job.recipientMobile || '—'}</div>
+                    </td>
+                    <td className="px-5 py-3 font-mono font-semibold text-purple-700">{job.passNumber}</td>
+                    <td className="px-5 py-3 text-gray-600 whitespace-nowrap font-mono text-[11px]">
+                      {job.scheduledAt ? new Date(job.scheduledAt).toLocaleString() : '—'}
+                    </td>
+                    <td className="px-5 py-3">
+                      <span
+                        title={job.emailError || ''}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          job.emailStatus === 'SENT'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : job.emailStatus === 'FAILED'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {job.emailStatus}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3">
+                      <span
+                        title={job.whatsappError || ''}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          job.whatsappStatus === 'SENT'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : job.whatsappStatus === 'FAILED' || job.whatsappStatus === 'UNKNOWN'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {job.whatsappStatus}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 font-semibold text-gray-700">{job.overallStatus}</td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                      {job.passId && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadCertificate(job.passId, job.passNumber)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md text-[11px] font-semibold"
+                        >
+                          <Download className="w-3 h-3" /> PDF
+                        </button>
+                      )}
+                      {canUpdateWhatsApp && job.overallStatus !== 'COMPLETED' && (
+                        <button
+                          type="button"
+                          disabled={resendingCertId === job.id}
+                          onClick={() => handleResendCertificate(job)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-md text-[11px] font-semibold"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          {resendingCertId === job.id ? 'Queueing...' : 'Resend'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {certTotalPages > 1 && (
+          <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600">
+            <span>Page {certPage + 1} of {certTotalPages}</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={certPage === 0}
+                onClick={() => fetchCertificateJobs(certPage - 1)}
+                className="px-2.5 py-1 border rounded disabled:opacity-40"
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={certPage + 1 >= certTotalPages}
+                onClick={() => fetchCertificateJobs(certPage + 1)}
+                className="px-2.5 py-1 border rounded disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Manual Resend Confirmation Modal */}

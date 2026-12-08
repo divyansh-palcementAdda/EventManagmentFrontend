@@ -355,6 +355,9 @@ export async function verifyPassOffline({ staffUserId, eventId, eventDayId = nul
   }
 
   // Check local pending or synced queue on this device first so PENDING_SYNC is never mislabeled CHECKED_IN
+  const alreadyHasAnyGoodies =
+    Boolean(cachedPass.goodiesAlreadyProvidedForAttendee) ||
+    (Array.isArray(cachedPass.goodiesProvidedDayIds) && cachedPass.goodiesProvidedDayIds.length > 0);
   const localDup = await findLocalCheckInForPassDay(staffUserId, eventId, cachedPass.passId, resolvedDayId);
   if (localDup) {
     const isPending = localDup.source === 'PENDING';
@@ -368,6 +371,9 @@ export async function verifyPassOffline({ staffUserId, eventId, eventDayId = nul
         checkInStatus: isPending ? 'PENDING_SYNC' : 'CHECKED_IN',
         alreadyCheckedIn: true,
         goodiesProvided: Boolean(localDup.record.goodiesProvided),
+        goodiesAlreadyProvided: alreadyHasAnyGoodies || Boolean(localDup.record.goodiesProvided),
+        goodiesProvidedAt: cachedPass.attendeeGoodiesProvidedAt || null,
+        goodiesProvidedByName: cachedPass.attendeeGoodiesProvidedByName || null,
         checkedInAt: localDup.record.checkedInAt || localDup.record.scannedAt,
         localOperation: localDup.record,
         message: isPending
@@ -390,6 +396,9 @@ export async function verifyPassOffline({ staffUserId, eventId, eventDayId = nul
         checkInStatus: 'CHECKED_IN',
         alreadyCheckedIn: true,
         goodiesProvided: goodies,
+        goodiesAlreadyProvided: alreadyHasAnyGoodies || goodies,
+        goodiesProvidedAt: cachedPass.attendeeGoodiesProvidedAt || null,
+        goodiesProvidedByName: cachedPass.attendeeGoodiesProvidedByName || null,
         message: `Pass is already checked in for ${baseResponse.eventDayLabel}.`,
       },
     };
@@ -405,7 +414,12 @@ export async function verifyPassOffline({ staffUserId, eventId, eventDayId = nul
       checkInStatus: 'NOT_CHECKED_IN',
       alreadyCheckedIn: false,
       goodiesProvided: false,
-      message: 'Verified via offline cache — ready to queue check-in.',
+      goodiesAlreadyProvided: alreadyHasAnyGoodies,
+      goodiesProvidedAt: cachedPass.attendeeGoodiesProvidedAt || null,
+      goodiesProvidedByName: cachedPass.attendeeGoodiesProvidedByName || null,
+      message: alreadyHasAnyGoodies
+        ? 'Verified via offline cache — ready to queue check-in. Goodies already provided earlier in this event.'
+        : 'Verified via offline cache — ready to queue check-in.',
     },
   };
 }
@@ -435,6 +449,12 @@ export async function queueCheckinOffline({
     };
   }
 
+  const cached = await lookupPassInCache(staffUserId, eventId, passId);
+  const alreadyHasGoodies =
+    Boolean(cached?.goodiesAlreadyProvidedForAttendee) ||
+    (Array.isArray(cached?.goodiesProvidedDayIds) && cached.goodiesProvidedDayIds.length > 0);
+  const effectiveGoodies = alreadyHasGoodies ? false : Boolean(goodiesProvided);
+
   const operationId = generateUuid();
   const deviceId = await getOrCreateDeviceId();
   const nowIso = new Date().toISOString();
@@ -450,7 +470,7 @@ export async function queueCheckinOffline({
     checkInDayId,
     dayNumber,
     eventDayLabel,
-    goodiesProvided: Boolean(goodiesProvided),
+    goodiesProvided: effectiveGoodies,
     deviceId,
     staffUserId,
     scannedAt: nowIso,
@@ -465,7 +485,7 @@ export async function queueCheckinOffline({
 
   await enqueuePendingCheckin(operation);
   if (checkInDayId) {
-    await updateCachedPassCheckInState(staffUserId, eventId, passId, checkInDayId, Boolean(goodiesProvided));
+    await updateCachedPassCheckInState(staffUserId, eventId, passId, checkInDayId, effectiveGoodies);
   }
 
   // Progressive enhancement: ask browser Background Sync if available

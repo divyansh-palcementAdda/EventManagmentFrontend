@@ -556,6 +556,9 @@ const CheckinScan = ({ eventId: propEventId }) => {
 
     const data = offlineRes.verification;
     setVerificationResult(data);
+    if (data?.goodiesAlreadyProvided) {
+      setGoodiesProvided(false);
+    }
 
     // Offline Fast Mode: only auto-queue if eligible and manifest is fresh (never faking server confirmation)
     if (autoCheckIn && data.eligibleForCheckIn) {
@@ -639,6 +642,9 @@ const CheckinScan = ({ eventId: propEventId }) => {
       }
 
       setVerificationResult(data);
+      if (data?.goodiesAlreadyProvided) {
+        setGoodiesProvided(false);
+      }
 
       if (autoCheckIn && data.eligibleForCheckIn) {
         await executeCheckIn(normalizedToken, data, false);
@@ -684,6 +690,7 @@ const CheckinScan = ({ eventId: propEventId }) => {
     const shouldQueueOffline = forceOffline || !isOnline || Boolean(vData?.offline);
 
     const queueLocally = async (reasonNote = null) => {
+      const effectiveGoodies = vData?.goodiesAlreadyProvided ? false : Boolean(goodiesProvided);
       const queued = await queueCheckinOffline({
         staffUserId,
         eventId: selectedEventId,
@@ -694,7 +701,7 @@ const CheckinScan = ({ eventId: propEventId }) => {
         passNumber: vData?.passNumber || targetToken,
         rawToken: targetToken,
         category: vData?.category || null,
-        goodiesProvided,
+        goodiesProvided: effectiveGoodies,
       });
 
       setOfflineQueuedResult({
@@ -719,6 +726,7 @@ const CheckinScan = ({ eventId: propEventId }) => {
 
     try {
       const deviceId = await getOrCreateDeviceId();
+      const effectiveGoodies = vData?.goodiesAlreadyProvided ? false : Boolean(goodiesProvided);
       const response = await checkinService.confirmCheckin({
         rawToken: targetToken,
         passId: vData?.passId || null,
@@ -728,7 +736,7 @@ const CheckinScan = ({ eventId: propEventId }) => {
         operationId,
         deviceId,
         requestId: operationId,
-        goodiesProvided,
+        goodiesProvided: effectiveGoodies,
       });
 
       const checkInData = response.data || response;
@@ -796,7 +804,7 @@ const CheckinScan = ({ eventId: propEventId }) => {
       checkInDayId: vData.eventDayId || selectedDayId || null,
       dayNumber: vData.dayNumber ?? 1,
       eventDayLabel: vData.eventDayLabel || 'Active Day',
-      goodiesProvided: Boolean(goodiesProvided),
+      goodiesProvided: vData?.goodiesAlreadyProvided ? false : Boolean(goodiesProvided),
       deviceId,
       staffUserId,
       scannedAt: nowIso,
@@ -1335,12 +1343,16 @@ const CheckinScan = ({ eventId: propEventId }) => {
                     <span className="text-gray-400">Goodies Status:</span>
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        verificationResult.goodiesProvided
+                        verificationResult.goodiesProvided || verificationResult.goodiesAlreadyProvided
                           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                           : 'bg-gray-800 text-gray-400 border border-gray-700'
                       }`}
                     >
-                      {verificationResult.goodiesProvided ? 'Provided' : 'Not Provided'}
+                      {verificationResult.goodiesProvided
+                        ? 'Provided'
+                        : verificationResult.goodiesAlreadyProvided
+                          ? 'GOODIES ALREADY PROVIDED'
+                          : 'Not Provided'}
                     </span>
                   </div>
                   {verificationResult.checkedInAt && (
@@ -1361,14 +1373,28 @@ const CheckinScan = ({ eventId: propEventId }) => {
                 {verificationResult.message}
               </p>
 
-              {/* Goodies Provided Toggle */}
+              {/* Goodies Provided Toggle / One-Time Event Guard */}
               {verificationResult.eligibleForCheckIn && (
-                <div className="bg-[#080b15] rounded-xl p-3.5 border border-[#1c2438] flex items-center justify-between transition-all">
+                <div
+                  className={`rounded-xl p-3.5 border flex items-center justify-between transition-all ${
+                    verificationResult.goodiesAlreadyProvided
+                      ? 'bg-amber-950/30 border-amber-500/40'
+                      : 'bg-[#080b15] border-[#1c2438]'
+                  }`}
+                >
                   <div className="space-y-0.5 pr-2">
-                    <div className="flex items-center gap-2">
-                      <Gift className="w-4 h-4 text-purple-400 shrink-0" />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Gift
+                        className={`w-4 h-4 shrink-0 ${
+                          verificationResult.goodiesAlreadyProvided ? 'text-amber-400' : 'text-purple-400'
+                        }`}
+                      />
                       <span className="text-sm font-bold text-white">Goodies Provided</span>
-                      {goodiesProvided ? (
+                      {verificationResult.goodiesAlreadyProvided ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                          GOODIES ALREADY PROVIDED
+                        </span>
+                      ) : goodiesProvided ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                           Provided
                         </span>
@@ -1378,22 +1404,46 @@ const CheckinScan = ({ eventId: propEventId }) => {
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-gray-400">
-                      Record event kit / goodies distribution to this attendee
-                    </p>
+                    {verificationResult.goodiesAlreadyProvided ? (
+                      <p className="text-[11px] text-amber-300/90">
+                        Already issued for this event
+                        {verificationResult.goodiesProvidedByName
+                          ? ` by ${verificationResult.goodiesProvidedByName}`
+                          : ''}
+                        {verificationResult.goodiesProvidedAt
+                          ? ` on ${new Date(verificationResult.goodiesProvidedAt).toLocaleString()}`
+                          : ''}
+                        . Entry check-in is still allowed.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-gray-400">
+                        Record event kit / goodies distribution to this attendee (max 1 per event)
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
                     role="switch"
-                    aria-checked={goodiesProvided}
-                    onClick={() => setGoodiesProvided(!goodiesProvided)}
-                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
-                      goodiesProvided ? 'bg-emerald-600' : 'bg-[#1c2438]'
+                    disabled={Boolean(verificationResult.goodiesAlreadyProvided)}
+                    aria-checked={verificationResult.goodiesAlreadyProvided ? false : goodiesProvided}
+                    onClick={() => {
+                      if (!verificationResult.goodiesAlreadyProvided) {
+                        setGoodiesProvided(!goodiesProvided);
+                      }
+                    }}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
+                      verificationResult.goodiesAlreadyProvided
+                        ? 'bg-gray-800 opacity-50 cursor-not-allowed'
+                        : goodiesProvided
+                          ? 'bg-emerald-600 cursor-pointer'
+                          : 'bg-[#1c2438] cursor-pointer'
                     }`}
                   >
                     <span
                       className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${
-                        goodiesProvided ? 'translate-x-6' : 'translate-x-1'
+                        !verificationResult.goodiesAlreadyProvided && goodiesProvided
+                          ? 'translate-x-6'
+                          : 'translate-x-1'
                       }`}
                     />
                   </button>
@@ -1474,12 +1524,27 @@ const CheckinScan = ({ eventId: propEventId }) => {
                   className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${
                     checkInResult.goodiesProvided
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-gray-800 text-gray-400 border border-gray-700'
+                      : checkInResult.goodiesAlreadyProvided
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-gray-800 text-gray-400 border border-gray-700'
                   }`}
                 >
-                  {checkInResult.goodiesProvided ? 'Provided' : 'Not Provided'}
+                  {checkInResult.goodiesProvided
+                    ? 'Provided'
+                    : checkInResult.goodiesAlreadyProvided
+                      ? 'GOODIES ALREADY PROVIDED'
+                      : 'Not Provided'}
                 </span>
               </div>
+              {checkInResult.goodiesAlreadyProvided && !checkInResult.goodiesProvided && (
+                <div className="p-2.5 rounded-lg bg-amber-950/30 border border-amber-500/30 text-[11px] text-amber-200">
+                  Goodies already provided earlier
+                  {checkInResult.goodiesProvidedByName ? ` by ${checkInResult.goodiesProvidedByName}` : ''}
+                  {checkInResult.goodiesProvidedAt
+                    ? ` (${new Date(checkInResult.goodiesProvidedAt).toLocaleString()})`
+                    : ''}. Check-in recorded normally.
+                </div>
+              )}
               <div className="flex justify-between items-center">
                 <span className="text-gray-400">Checked In By:</span>
                 <span className="text-gray-200">{checkInResult.checkedInByName || 'Gatekeeper'}</span>
