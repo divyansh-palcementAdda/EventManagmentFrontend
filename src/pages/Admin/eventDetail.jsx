@@ -3095,17 +3095,12 @@ const EventDetail = () => {
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3">
                           {p.attendeeName ? (
-                            <div
-                              className="cursor-pointer group"
-                              onClick={() => handleOpenAttendeeDetails(p)}
-                              title="Click to view attendee details"
-                            >
-                              <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none group-hover:text-purple-700 transition-colors">{p.attendeeName}</div>
-                              <div className="text-[10px] sm:text-xs text-gray-500 truncate max-w-[120px] sm:max-w-none group-hover:text-purple-500 transition-colors">{p.attendeeEmail}</div>
+                            <div>
+                              <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none">{p.attendeeName}</div>
+                              <div className="text-[10px] sm:text-xs text-gray-500 truncate max-w-[120px] sm:max-w-none">{p.attendeeEmail}</div>
                               {p.attendeeMobileNumber && (
                                 <div className="text-[9px] sm:text-[10px] text-gray-400 hidden sm:block">{p.attendeeMobileNumber}</div>
                               )}
-                              <div className="text-[9px] text-purple-500 font-semibold opacity-0 group-hover:opacity-100 transition-opacity mt-0.5 hidden sm:block">View details →</div>
                             </div>
                           ) : (
                             <span className="text-[10px] sm:text-xs text-gray-400 italic">Unclaimed</span>
@@ -3131,6 +3126,17 @@ const EventDetail = () => {
                           )}
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3 text-right space-x-0.5 sm:space-x-1.5 whitespace-nowrap">
+                          {p.attendeeName && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAttendeeDetails(p)}
+                              className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[10px] sm:text-xs font-semibold transition"
+                              title="View Attendee Details"
+                            >
+                              <Eye className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">View</span>
+                            </button>
+                          )}
+
                           {p.status === 'NOT_ACTIVATED' && hasPermission('PASS', 'ACTIVATE') && (
                             <button
                               type="button"
