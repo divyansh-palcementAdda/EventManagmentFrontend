@@ -59,7 +59,7 @@ const WhatsAppSettings = () => {
     eventReminderTemplateLanguage: 'en',
     reminderTemplateName: 'reminder_rcf',
     reminderTemplateLanguage: 'en',
-    certificateTemplateName: 'rcf_certificate_01',
+    certificateTemplateName: 'rcf_checkin_certificate_0812',
     certificateTemplateLanguage: 'en',
     certificateDelayMinutes: 60,
     reminderLeadHours: 24,
@@ -136,7 +136,10 @@ const WhatsAppSettings = () => {
           eventReminderTemplateLanguage: data.eventReminderTemplateLanguage || data.reminderTemplateLanguage || 'en',
           reminderTemplateName: data.eventReminderTemplateName || data.reminderTemplateName || 'reminder_rcf',
           reminderTemplateLanguage: data.eventReminderTemplateLanguage || data.reminderTemplateLanguage || 'en',
-          certificateTemplateName: data.certificateTemplateName || 'rcf_certificate_01',
+          certificateTemplateName:
+            data.certificateTemplateName && data.certificateTemplateName !== 'rcf_certificate_01'
+              ? data.certificateTemplateName
+              : 'rcf_checkin_certificate_0812',
           certificateTemplateLanguage: data.certificateTemplateLanguage || 'en',
           certificateDelayMinutes:
             typeof data.certificateDelayMinutes === 'number' && data.certificateDelayMinutes >= 0
@@ -276,7 +279,7 @@ const WhatsAppSettings = () => {
         eventReminderTemplateLanguage: reminderLang,
         reminderTemplateName: reminderTpl,
         reminderTemplateLanguage: reminderLang,
-        certificateTemplateName: settings.certificateTemplateName || 'rcf_certificate_01',
+        certificateTemplateName: settings.certificateTemplateName || 'rcf_checkin_certificate_0812',
         certificateTemplateLanguage: settings.certificateTemplateLanguage || 'en',
         certificateDelayMinutes: (() => {
           const parsed = parseInt(settings.certificateDelayMinutes, 10);
@@ -761,7 +764,7 @@ const WhatsAppSettings = () => {
                   </div>
                 </div>
                 <select
-                  value={settings.certificateTemplateName || 'rcf_certificate_01'}
+                  value={settings.certificateTemplateName || 'rcf_checkin_certificate_0812'}
                   onChange={(e) => setSettings({ ...settings, certificateTemplateName: e.target.value })}
                   className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 >
@@ -769,6 +772,8 @@ const WhatsAppSettings = () => {
                     const isDocTpl = (t) => {
                       const direct = String(t.header_type || t.headerType || '').toUpperCase();
                       if (direct === 'DOCUMENT') return true;
+                      const tt = String(t.template_type || t.templateType || '').toUpperCase();
+                      if (tt === 'DOCUMENT') return true;
                       const comps = Array.isArray(t.components) ? t.components : [];
                       return comps.some(
                         (c) =>
@@ -778,17 +783,34 @@ const WhatsAppSettings = () => {
                       );
                     };
                     const docTemplates = templates.filter(isDocTpl);
-                    const hasDefaultInList = docTemplates.some((t) => t.name === 'rcf_certificate_01');
+                    const otherTemplates = templates.filter(
+                      (t) =>
+                        !isDocTpl(t) &&
+                        String(t.category || '').toUpperCase() !== 'AUTHENTICATION' &&
+                        t.name !== 'rcf_checkin_certificate_0812'
+                    );
+                    const hasDefaultInList = docTemplates.some((t) => t.name === 'rcf_checkin_certificate_0812');
                     return (
                       <>
                         {!hasDefaultInList && (
-                          <option value="rcf_certificate_01">rcf_certificate_01 (DOCUMENT • 3 vars)</option>
+                          <option value="rcf_checkin_certificate_0812">
+                            rcf_checkin_certificate_0812 (DOCUMENT • 3 vars)
+                          </option>
                         )}
                         {docTemplates.map((t) => (
                           <option key={t.id || t.name} value={t.name}>
-                            {t.name} ({t.language}) • DOCUMENT
+                            {t.name} ({t.language || 'en'}) • DOCUMENT
                           </option>
                         ))}
+                        {otherTemplates.length > 0 && (
+                          <optgroup label="Other Botsense Templates">
+                            {otherTemplates.map((t) => (
+                              <option key={t.id || t.name} value={t.name}>
+                                {t.name} ({t.language || 'en'})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                       </>
                     );
                   })()}
