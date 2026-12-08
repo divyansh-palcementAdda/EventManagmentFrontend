@@ -14,22 +14,48 @@ import passService from '../../../Api-Services/passService';
 import useScrollLock from '../../../hooks/useScrollLock';
 import { exportToExcel } from '../../../utils/excelExport';
 
-const EXCEL_COLUMNS = [
+const BASE_EXCEL_COLUMNS = [
   { key: 'sequenceNumber', header: 'Seq #', minWidth: 8, maxWidth: 12 },
-  { key: 'passNumber', header: 'Pass Number', minWidth: 18, maxWidth: 28 },
-  { key: 'category', header: 'Category', minWidth: 14, maxWidth: 24 },
-  { key: 'status', header: 'Pass Status', minWidth: 14, maxWidth: 18 },
+  { key: 'passNumber', header: 'Pass Number', minWidth: 20, maxWidth: 30 },
+  { key: 'uniqueCode', header: 'Unique Code', minWidth: 12, maxWidth: 18 },
+  { key: 'id', header: 'Pass ID', minWidth: 20, maxWidth: 38 },
+  { key: 'eventCode', header: 'Event Code', minWidth: 12, maxWidth: 18 },
+  { key: 'eventName', header: 'Event Name', minWidth: 20, maxWidth: 36 },
+  { key: 'categoryName', header: 'Category Name', minWidth: 14, maxWidth: 26 },
+  { key: 'categoryCode', header: 'Category Code', minWidth: 14, maxWidth: 22 },
+  { key: 'status', header: 'Pass Status', minWidth: 12, maxWidth: 18 },
+  { key: 'activationMode', header: 'Activation Mode', minWidth: 16, maxWidth: 24 },
+  { key: 'qrRequired', header: 'QR Required', minWidth: 12, maxWidth: 14 },
+  { key: 'generatedAt', header: 'Generated At', minWidth: 20, maxWidth: 26 },
+  { key: 'activatedAt', header: 'Activated At', minWidth: 20, maxWidth: 26 },
+  { key: 'attendeeName', header: 'Attendee Name', minWidth: 20, maxWidth: 36 },
+  { key: 'attendeeEmail', header: 'Attendee Email', minWidth: 24, maxWidth: 40 },
+  { key: 'attendeeMobileNumber', header: 'Mobile Number', minWidth: 15, maxWidth: 20 },
+  { key: 'attendeeOrganization', header: 'Organization', minWidth: 18, maxWidth: 36 },
+  { key: 'attendeeDesignation', header: 'Designation', minWidth: 16, maxWidth: 30 },
+  { key: 'attendeeCollege', header: 'College', minWidth: 18, maxWidth: 36 },
+  { key: 'attendeeCourse', header: 'Course', minWidth: 16, maxWidth: 30 },
+  { key: 'attendeeYearSemester', header: 'Year / Semester', minWidth: 14, maxWidth: 22 },
+  { key: 'attendeeStudentId', header: 'Student ID', minWidth: 14, maxWidth: 24 },
+  { key: 'allottedTo', header: 'Allotted To', minWidth: 16, maxWidth: 30 },
   { key: 'checkInStatus', header: 'Check-In Status', minWidth: 16, maxWidth: 20 },
   { key: 'checkInCount', header: 'Check-In Count', minWidth: 14, maxWidth: 16 },
   { key: 'lastCheckedInAt', header: 'Last Checked In', minWidth: 20, maxWidth: 26 },
   { key: 'goodiesProvided', header: 'Goodies Provided', minWidth: 16, maxWidth: 18 },
-  { key: 'attendeeName', header: 'Attendee Name', minWidth: 20, maxWidth: 36 },
-  { key: 'attendeeEmail', header: 'Attendee Email', minWidth: 24, maxWidth: 40 },
-  { key: 'attendeeMobileNumber', header: 'Mobile Number', minWidth: 15, maxWidth: 20 },
-  { key: 'collegeName', header: 'College / Organization', minWidth: 20, maxWidth: 40 },
-  { key: 'allottedTo', header: 'Allotted To', minWidth: 16, maxWidth: 30 },
-  { key: 'validDays', header: 'Valid Days', minWidth: 18, maxWidth: 36 },
+  { key: 'goodiesProvidedAt', header: 'Goodies Provided At', minWidth: 20, maxWidth: 26 },
+  { key: 'goodiesProvidedByName', header: 'Goodies Provided By', minWidth: 18, maxWidth: 30 },
+  { key: 'validDays', header: 'Valid Days', minWidth: 20, maxWidth: 42 },
 ];
+
+const STANDARD_IDENTITY_FIELD_KEYS = new Set(['fullName', 'email', 'mobileNumber']);
+
+const formatDynamicValue = (val) => {
+  if (val === null || val === undefined) return '';
+  if (Array.isArray(val)) return val.join(', ');
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+};
 
 const formatStatusLabel = (status) => {
   if (status === 'NOT_ACTIVATED') return 'Available';
@@ -200,7 +226,7 @@ const ExportPassesExcelModal = ({
       });
       const firstData = firstRes?.data || {};
       let allPasses = Array.isArray(firstData.content) ? [...firstData.content] : [];
-      const totalPages = firstData?.page?.totalPages || 1;
+      const totalPages = firstData?.page?.totalPages ?? firstData?.totalPages ?? 1;
 
       // Fetch remaining pages if any
       for (let p = 1; p < totalPages; p++) {
@@ -227,22 +253,93 @@ const ExportPassesExcelModal = ({
 
       setProgressText(`Generating Excel (${allPasses.length} passes)...`);
 
-      const rows = allPasses.map((p) => ({
-        sequenceNumber: p.sequenceNumber ?? '',
-        passNumber: p.passNumber || '',
-        category: p.categoryName || p.category || p.categoryCode || '',
-        status: formatStatusLabel(p.status),
-        checkInStatus: p.checkedIn ? 'Checked In' : 'Not Checked In',
-        checkInCount: p.checkInCount ?? (p.checkedIn ? 1 : 0),
-        lastCheckedInAt: p.lastCheckedInAt ? formatTimestamp(p.lastCheckedInAt) : '',
-        goodiesProvided: p.goodiesProvided ? 'Yes' : 'No',
-        attendeeName: p.attendeeName || '',
-        attendeeEmail: p.attendeeEmail || '',
-        attendeeMobileNumber: p.attendeeMobileNumber || '',
-        collegeName: p.collegeName || p.college || p.organization || '',
-        allottedTo: p.allottedTo || '',
-        validDays: formatValidDays(p.validDays),
+      // Collect all dynamic form fields (from formDetails & dynamicAnswers) across all passes
+      const dynamicFieldMap = new Map();
+      for (const p of allPasses) {
+        if (Array.isArray(p.formDetails)) {
+          for (const fd of p.formDetails) {
+            if (!fd?.fieldKey || STANDARD_IDENTITY_FIELD_KEYS.has(fd.fieldKey)) continue;
+            if (!dynamicFieldMap.has(fd.fieldKey)) {
+              dynamicFieldMap.set(fd.fieldKey, {
+                fieldKey: fd.fieldKey,
+                label: fd.label || fd.fieldKey,
+                displayOrder: fd.displayOrder ?? 999,
+              });
+            }
+          }
+        }
+        if (p.dynamicAnswers && typeof p.dynamicAnswers === 'object') {
+          for (const key of Object.keys(p.dynamicAnswers)) {
+            if (!key || STANDARD_IDENTITY_FIELD_KEYS.has(key)) continue;
+            if (!dynamicFieldMap.has(key)) {
+              dynamicFieldMap.set(key, {
+                fieldKey: key,
+                label: key,
+                displayOrder: 999,
+              });
+            }
+          }
+        }
+      }
+
+      const dynamicFields = Array.from(dynamicFieldMap.values()).sort(
+        (a, b) => a.displayOrder - b.displayOrder
+      );
+
+      const dynamicColumns = dynamicFields.map((df) => ({
+        key: `dyn_${df.fieldKey}`,
+        header: df.label,
+        minWidth: 16,
+        maxWidth: 36,
       }));
+
+      const allColumns = [...BASE_EXCEL_COLUMNS, ...dynamicColumns];
+
+      const rows = allPasses.map((p) => {
+        const dynamicRowValues = {};
+        for (const df of dynamicFields) {
+          const fromDetails = Array.isArray(p.formDetails)
+            ? p.formDetails.find((fd) => fd.fieldKey === df.fieldKey)?.value
+            : undefined;
+          const rawVal =
+            fromDetails !== undefined ? fromDetails : p.dynamicAnswers?.[df.fieldKey];
+          dynamicRowValues[`dyn_${df.fieldKey}`] = formatDynamicValue(rawVal);
+        }
+
+        return {
+          sequenceNumber: p.sequenceNumber ?? '',
+          passNumber: p.passNumber || '',
+          uniqueCode: p.uniqueCode || '',
+          id: p.id || '',
+          eventCode: p.eventCode || event?.eventCode || '',
+          eventName: p.eventName || event?.name || '',
+          categoryName: p.categoryName || p.category || p.categoryCode || '',
+          categoryCode: p.categoryCode || p.category || '',
+          status: formatStatusLabel(p.status),
+          activationMode: p.activationMode || '',
+          qrRequired: p.qrRequired === false ? 'No' : 'Yes',
+          generatedAt: p.generatedAt ? formatTimestamp(p.generatedAt) : '',
+          activatedAt: p.activatedAt ? formatTimestamp(p.activatedAt) : '',
+          attendeeName: p.attendeeName || p.dynamicAnswers?.fullName || '',
+          attendeeEmail: p.attendeeEmail || p.dynamicAnswers?.email || '',
+          attendeeMobileNumber: p.attendeeMobileNumber || p.dynamicAnswers?.mobileNumber || '',
+          attendeeOrganization: p.attendeeOrganization || p.organization || '',
+          attendeeDesignation: p.attendeeDesignation || p.designation || '',
+          attendeeCollege: p.attendeeCollege || p.collegeName || p.college || '',
+          attendeeCourse: p.attendeeCourse || p.course || '',
+          attendeeYearSemester: p.attendeeYearSemester || p.yearSemester || '',
+          attendeeStudentId: p.attendeeStudentId || p.studentId || '',
+          allottedTo: p.allottedTo || '',
+          checkInStatus: p.checkedIn ? 'Checked In' : 'Not Checked In',
+          checkInCount: p.checkInCount ?? (p.checkedIn ? 1 : 0),
+          lastCheckedInAt: p.lastCheckedInAt ? formatTimestamp(p.lastCheckedInAt) : '',
+          goodiesProvided: p.goodiesProvided ? 'Yes' : 'No',
+          goodiesProvidedAt: p.goodiesProvidedAt ? formatTimestamp(p.goodiesProvidedAt) : '',
+          goodiesProvidedByName: p.goodiesProvidedByName || '',
+          validDays: formatValidDays(p.validDays),
+          ...dynamicRowValues,
+        };
+      });
 
       const dateStamp = new Date().toISOString().slice(0, 10);
       const safeCode = (event.eventCode || event.name || 'event')
@@ -251,7 +348,7 @@ const ExportPassesExcelModal = ({
 
       exportToExcel({
         rows,
-        columns: EXCEL_COLUMNS,
+        columns: allColumns,
         fileName: `${safeCode}_passes_${dateStamp}.xlsx`,
         sheetName: `${safeCode} Passes`,
       });
