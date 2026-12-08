@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Searchbar, Table, Button, DeleteModal } from '../../Components/reusable';
 import AddAndEditAttendees from '../../Components/Modals/addAttendees/addAndEditAttendees';
-import { Plus, Edit, Trash2, Mail, Phone, Calendar, CheckCircle2, Ticket, Users, RefreshCw, Download, Building, Check, Eye, GraduationCap } from 'lucide-react';
+import WhatsAppSendModal from '../../Components/Modals/whatsapp/WhatsAppSendModal';
+import { Plus, Edit, Trash2, Mail, Phone, Calendar, CheckCircle2, Ticket, Users, RefreshCw, Download, Building, Check, Eye, GraduationCap, MessageCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import attendeeService from '../../Api-Services/attendeeService';
 import eventsService from '../../Api-Services/eventsService';
@@ -34,6 +35,9 @@ const Attendees = () => {
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [attendeeToDelete, setAttendeeToDelete] = useState(null);
+
+  const [whatsAppTarget, setWhatsAppTarget] = useState(null);
+  const [whatsAppEvent, setWhatsAppEvent] = useState(null);
 
   const itemsPerPage = 10;
 
@@ -120,6 +124,28 @@ const Attendees = () => {
   const handleDeleteAttendee = (attendee) => {
     setAttendeeToDelete(attendee);
     setDeleteModalOpen(true);
+  };
+
+  const handleOpenWhatsApp = (row) => {
+    const matchedEvent = events.find((evt) => evt.id === row.eventId) || null;
+    setWhatsAppEvent(matchedEvent);
+    setWhatsAppTarget({
+      attendeeId: row.id,
+      passId: row.passId || row.linkedPass?.id || null,
+      attendeeName: row.fullName || row.name || '',
+      attendeeEmail: row.email || '',
+      mobileNumber: row.mobileNumber || row.phone || row.whatsappNumber || row.linkedPass?.attendeeMobileNumber || '',
+      passNumber: row.passNumber || row.linkedPass?.passNumber || '',
+      passStatus: row.passStatus || row.linkedPass?.status || '',
+      category: row.passCategory || row.category || row.linkedPass?.categoryName || row.linkedPass?.category || '',
+      sequenceNumber: row.sequenceNumber ?? row.linkedPass?.sequenceNumber ?? null,
+      validDays: row.validDays || row.linkedPass?.validDays || [],
+      rawToken: row.rawToken || row.linkedPass?.rawToken || row.passNumber || row.linkedPass?.passNumber || '',
+      eventName: matchedEvent?.name || row.eventName || '',
+      eventVenue: matchedEvent?.venue || '',
+      eventStartsAt: matchedEvent?.startsAt || null,
+      eventEndsAt: matchedEvent?.endsAt || null,
+    });
   };
 
   const confirmDeleteAttendee = async () => {
@@ -219,18 +245,56 @@ const Attendees = () => {
             <Mail className="w-3 h-3 text-gray-400" />
             {row.email}
           </div>
+          {(row.mobileNumber || row.phone) && (
+            <div className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
+              <Phone className="w-3 h-3 text-emerald-500" />
+              {row.mobileNumber || row.phone}
+            </div>
+          )}
           {(row.organization || row.designation) && (
             <div className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5">
               <Building className="w-3 h-3 text-gray-400" />
               {[row.designation, row.organization].filter(Boolean).join(' • ')}
             </div>
           )}
-          {(row.college || row.course) && (
+          {(row.college || row.course || row.yearSemester || row.studentId) && (
             <div className="text-[11px] text-purple-600 flex items-center gap-1 mt-0.5 font-medium">
               <GraduationCap className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-              <span>{[row.course, row.college].filter(Boolean).join(' • ')}</span>
+              <span>
+                {[row.course, row.yearSemester, row.college, row.studentId ? `ID: ${row.studentId}` : null]
+                  .filter(Boolean)
+                  .join(' • ')}
+              </span>
             </div>
           )}
+          {Array.isArray(row.formDetails) && row.formDetails.length > 0 && (() => {
+            const skipKeys = new Set([
+              'fullname', 'name', 'attendeename',
+              'email', 'attendeeemail', 'emailaddress',
+              'mobilenumber', 'mobile', 'phone', 'phonenumber', 'contactnumber',
+              'college', 'collegename', 'course', 'yearsemester', 'studentid', 'organization', 'designation',
+            ]);
+            const extras = row.formDetails.filter((f) => {
+              const val = f?.value !== null && f?.value !== undefined ? String(f.value).trim() : '';
+              return val && !skipKeys.has((f.fieldKey || '').trim().toLowerCase());
+            });
+            if (extras.length === 0) return null;
+            return (
+              <div className="mt-1 space-y-0.5 border-l-2 border-purple-200 pl-2 max-w-[240px]">
+                {extras.slice(0, 3).map((f, idx) => (
+                  <div key={f.fieldKey || idx} className="text-[10px] text-gray-600 truncate" title={`${f.label || f.fieldKey}: ${f.value}`}>
+                    <span className="font-semibold text-gray-500">{f.label || f.fieldKey}:</span>{' '}
+                    <span className="text-gray-800">{String(f.value)}</span>
+                  </div>
+                ))}
+                {extras.length > 3 && (
+                  <div className="text-[9px] font-bold text-purple-600">
+                    +{extras.length - 3} more
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       ),
     },
@@ -353,7 +417,19 @@ const Attendees = () => {
       header: 'Actions',
       accessor: 'id',
       render: (id, row) => (
-        <div className="flex gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenWhatsApp(row);
+            }}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition-colors"
+            title="Send / Resend WhatsApp Message"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">WhatsApp</span>
+          </button>
           {canRead('ATTENDEE') && (
             <button
               onClick={() => navigate(`/admin/attendees/${id}`)}
@@ -567,6 +643,17 @@ const Attendees = () => {
         title="Delete Attendee"
         message={`Are you sure you want to delete "${attendeeToDelete?.fullName || attendeeToDelete?.name}"? Linked passes or check-ins may also be affected.`}
         loading={actionLoading}
+      />
+
+      {/* Send / Resend WhatsApp Message Modal */}
+      <WhatsAppSendModal
+        isOpen={!!whatsAppTarget}
+        onClose={() => {
+          setWhatsAppTarget(null);
+          setWhatsAppEvent(null);
+        }}
+        recipient={whatsAppTarget}
+        event={whatsAppEvent}
       />
     </div>
   );

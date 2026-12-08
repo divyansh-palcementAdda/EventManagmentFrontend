@@ -158,6 +158,7 @@ const API_ROUTES = {
     OUTBOX: '/whatsapp/outbox',
     MANUAL_RESEND: (id) => `/whatsapp/outbox/${id}/manual-resend`,
     RECONCILE: (id) => `/whatsapp/outbox/${id}/reconcile`,
+    SEND_TEMPLATE: '/whatsapp/send-template',
   },
 };
 

@@ -122,6 +122,16 @@ export const whatsappService = {
       throw error.response?.data || error;
     }
   },
+
+  // Directly send or resend an approved WhatsApp template via Botsense API
+  sendTemplateMessage: async (payload) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.SEND_TEMPLATE, payload);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
 };
 
 export default whatsappService;

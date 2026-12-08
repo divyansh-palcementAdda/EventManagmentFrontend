@@ -15,6 +15,7 @@ import ManagePassValidityModal from '../../Components/Modals/passes/ManagePassVa
 import GatekeeperManagementModal from '../../Components/Modals/gatekeepers/GatekeeperManagementModal';
 import AllotPassesModal from '../../Components/Modals/passes/AllotPassesModal';
 import PassAllotmentAnalyticsModal from '../../Components/Modals/passes/PassAllotmentAnalyticsModal';
+import WhatsAppSendModal from '../../Components/Modals/whatsapp/WhatsAppSendModal';
 import useScrollLock from '../../hooks/useScrollLock';
 import { generatePassesPdf, openPassesPdfPreview } from '../../utils/passPdfGenerator';
 import {
@@ -55,6 +56,7 @@ import {
   Tags,
   Smartphone,
   ShieldAlert,
+  MessageCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { usePermissions } from '../../permissionContext/permissionContext.jsx';
@@ -116,6 +118,100 @@ const getCategoryCardStyle = (code, index, isSelected) => {
     },
   ];
   return palettes[index % palettes.length];
+};
+
+const CONTACT_LOWER_KEYS = new Set([
+  'fullname', 'name', 'attendeename',
+  'email', 'attendeeemail', 'emailaddress',
+  'mobilenumber', 'mobile', 'phone', 'phonenumber', 'contactnumber',
+]);
+
+const formatAttendeeDetailValue = (item) => {
+  const val = String(item?.value ?? '').trim();
+  if (item?.fieldType === 'CHECKBOX') {
+    if (val.toLowerCase() === 'true') return 'Yes';
+    if (val.toLowerCase() === 'false') return 'No';
+  }
+  return val;
+};
+
+/**
+ * Extracts non-contact additional attendee details (college, organization,
+ * course, year/semester, student ID, designation, allottedTo, and custom form answers)
+ * for display in both the passes table column and attendee details modal.
+ */
+const getSubmittedAttendeeExtraDetails = (passItem) => {
+  if (!passItem) return [];
+
+  const primaryValues = {
+    name: (passItem.attendeeName || '').trim(),
+    email: (passItem.attendeeEmail || '').trim().toLowerCase(),
+    mobile: (passItem.attendeeMobileNumber || '').trim(),
+  };
+
+  const rawFormDetails = Array.isArray(passItem.formDetails) ? passItem.formDetails : [];
+
+  const dynamicFromMap =
+    !rawFormDetails.length && passItem.dynamicAnswers && typeof passItem.dynamicAnswers === 'object'
+      ? Object.entries(passItem.dynamicAnswers).map(([k, v], idx) => ({
+          fieldKey: k,
+          label: k
+            .replace(/[_-]+/g, ' ')
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/\b\w/g, (c) => c.toUpperCase()),
+          fieldType: 'TEXT',
+          value: v,
+          displayOrder: idx + 1,
+        }))
+      : [];
+
+  const combinedDetails = [...(rawFormDetails.length ? rawFormDetails : dynamicFromMap)];
+  const seenLowerKeys = new Set(
+    combinedDetails
+      .map((item) => (item.fieldKey || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const appendIfMissing = (keys, label, value, fieldType = 'TEXT') => {
+    if (value === null || value === undefined) return;
+    const strVal = String(value).trim();
+    if (!strVal) return;
+    if (keys.some((k) => seenLowerKeys.has(k))) return;
+    combinedDetails.push({
+      fieldKey: keys[0],
+      label,
+      fieldType,
+      value: strVal,
+      displayOrder: combinedDetails.length + 1,
+    });
+    keys.forEach((k) => seenLowerKeys.add(k));
+  };
+
+  const collegeVal = passItem.attendeeCollege || passItem.collegeName;
+  appendIfMissing(['college', 'collegename', 'institution', 'institute'], 'College / Institution', collegeVal);
+  if (
+    passItem.attendeeOrganization &&
+    passItem.attendeeOrganization.trim() !== (collegeVal || '').trim()
+  ) {
+    appendIfMissing(['organization', 'organisation', 'company'], 'Organization / Company', passItem.attendeeOrganization);
+  }
+  appendIfMissing(['course', 'degree', 'program'], 'Course / Degree', passItem.attendeeCourse);
+  appendIfMissing(['yearsemester', 'year', 'semester'], 'Year / Semester', passItem.attendeeYearSemester);
+  appendIfMissing(['studentid', 'rollno', 'rollnumber'], 'Student ID / Roll No', passItem.attendeeStudentId);
+  appendIfMissing(['designation', 'title', 'role'], 'Designation / Title', passItem.attendeeDesignation);
+  appendIfMissing(['allottedto'], 'Allotted To', passItem.allottedTo);
+
+  return combinedDetails.filter((item) => {
+    const val = item?.value !== null && item?.value !== undefined ? String(item.value).trim() : '';
+    if (!val) return false;
+    const lk = (item.fieldKey || '').trim().toLowerCase();
+    if (CONTACT_LOWER_KEYS.has(lk)) {
+      if ((lk === 'fullname' || lk === 'name' || lk === 'attendeename') && val === primaryValues.name) return false;
+      if ((lk === 'email' || lk === 'attendeeemail' || lk === 'emailaddress') && val.toLowerCase() === primaryValues.email) return false;
+      if ((lk === 'mobilenumber' || lk === 'mobile' || lk === 'phone' || lk === 'phonenumber' || lk === 'contactnumber') && val === primaryValues.mobile) return false;
+    }
+    return true;
+  });
 };
 
 const EventDetail = () => {
@@ -222,6 +318,30 @@ const EventDetail = () => {
   // Attendee Details Modal
   const [selectedAttendeePass, setSelectedAttendeePass] = useState(null);
   const [attendeeDetailsLoading, setAttendeeDetailsLoading] = useState(false);
+
+  // WhatsApp Send / Resend Modal
+  const [whatsAppPassTarget, setWhatsAppPassTarget] = useState(null);
+
+  const handleOpenPassWhatsApp = (passItem) => {
+    if (!passItem) return;
+    setWhatsAppPassTarget({
+      passId: passItem.id,
+      attendeeId: passItem.attendeeId || null,
+      attendeeName: passItem.attendeeName || '',
+      attendeeEmail: passItem.attendeeEmail || '',
+      mobileNumber: passItem.attendeeMobileNumber || '',
+      passNumber: passItem.passNumber || '',
+      rawToken: passItem.rawToken || passItem.passNumber || '',
+      passStatus: passItem.status || '',
+      category: passItem.categoryName || passItem.category || '',
+      sequenceNumber: passItem.sequenceNumber ?? null,
+      validDays: passItem.validDays || [],
+      eventName: event?.name || '',
+      eventVenue: event?.venue || '',
+      eventStartsAt: event?.startsAt || null,
+      eventEndsAt: event?.endsAt || null,
+    });
+  };
 
   const handleOpenAttendeeDetails = async (passItem) => {
     if (!passItem) return;
@@ -3094,20 +3214,58 @@ const EventDetail = () => {
                           )}
                         </td>
                         <td className="px-3 sm:px-4 py-2 sm:py-3">
-                          {p.attendeeName ? (
-                            <div
-                              className="cursor-pointer group"
-                              onClick={() => handleOpenAttendeeDetails(p)}
-                              title="Click to view attendee details"
-                            >
-                              <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate max-w-[120px] sm:max-w-none group-hover:text-purple-700 transition-colors">{p.attendeeName}</div>
-                              <div className="text-[10px] sm:text-xs text-gray-500 truncate max-w-[120px] sm:max-w-none group-hover:text-purple-500 transition-colors">{p.attendeeEmail}</div>
-                              {p.attendeeMobileNumber && (
-                                <div className="text-[9px] sm:text-[10px] text-gray-400 hidden sm:block">{p.attendeeMobileNumber}</div>
-                              )}
-                              <div className="text-[9px] text-purple-500 font-semibold opacity-0 group-hover:opacity-100 transition-opacity mt-0.5 hidden sm:block">View details →</div>
-                            </div>
-                          ) : (
+                          {p.attendeeName ? (() => {
+                            const extraDetails = getSubmittedAttendeeExtraDetails(p);
+                            const visibleExtras = extraDetails.slice(0, 4);
+                            const remainingExtras = extraDetails.length - visibleExtras.length;
+                            return (
+                              <div
+                                className="cursor-pointer group max-w-[220px] sm:max-w-[270px]"
+                                onClick={() => handleOpenAttendeeDetails(p)}
+                                title="Click to view full attendee details"
+                              >
+                                <div className="font-semibold text-gray-900 text-xs sm:text-sm truncate group-hover:text-purple-700 transition-colors">
+                                  {p.attendeeName}
+                                </div>
+                                {p.attendeeEmail && (
+                                  <div className="text-[10px] sm:text-xs text-gray-500 truncate group-hover:text-purple-500 transition-colors">
+                                    {p.attendeeEmail}
+                                  </div>
+                                )}
+                                {p.attendeeMobileNumber && (
+                                  <div className="text-[10px] sm:text-[11px] text-gray-500 font-mono">
+                                    {p.attendeeMobileNumber}
+                                  </div>
+                                )}
+                                {visibleExtras.length > 0 && (
+                                  <div className="mt-1.5 space-y-0.5 border-l-2 border-purple-200 pl-2">
+                                    {visibleExtras.map((field, idx) => {
+                                      const displayVal = formatAttendeeDetailValue(field);
+                                      const shortLabel = field.label || field.fieldKey;
+                                      return (
+                                        <div
+                                          key={field.fieldKey || idx}
+                                          className="text-[10px] leading-snug text-gray-600 truncate"
+                                          title={`${shortLabel}: ${displayVal}`}
+                                        >
+                                          <span className="font-semibold text-gray-500">{shortLabel}:</span>{' '}
+                                          <span className="text-gray-800">{displayVal}</span>
+                                        </div>
+                                      );
+                                    })}
+                                    {remainingExtras > 0 && (
+                                      <div className="text-[9px] font-bold text-purple-600">
+                                        +{remainingExtras} more detail{remainingExtras > 1 ? 's' : ''}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                                <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-purple-600 group-hover:text-purple-800 transition-colors">
+                                  View details →
+                                </div>
+                              </div>
+                            );
+                          })() : (
                             <span className="text-[10px] sm:text-xs text-gray-400 italic">Unclaimed</span>
                           )}
                         </td>
@@ -3161,6 +3319,16 @@ const EventDetail = () => {
                               <Printer className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">Pass</span>
                             </button>
                           )}
+
+                          {/* WhatsApp Send / Resend Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPassWhatsApp(p)}
+                            className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] sm:text-xs font-semibold transition"
+                            title="Send / Resend WhatsApp Message"
+                          >
+                            <MessageCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> <span className="hidden sm:inline">WhatsApp</span>
+                          </button>
 
                           {p.status !== 'REVOKED' && hasPermission('PASS', 'REVOKE') && (
                             <button
@@ -3913,90 +4081,8 @@ const EventDetail = () => {
 
       {/* ATTENDEE DETAILS MODAL */}
       {selectedAttendeePass && (() => {
-        const contactLowerKeys = new Set([
-          'fullname', 'name', 'attendeename',
-          'email', 'attendeeemail', 'emailaddress',
-          'mobilenumber', 'mobile', 'phone', 'phonenumber', 'contactnumber',
-        ]);
-        const primaryValues = {
-          name: (selectedAttendeePass.attendeeName || '').trim(),
-          email: (selectedAttendeePass.attendeeEmail || '').trim().toLowerCase(),
-          mobile: (selectedAttendeePass.attendeeMobileNumber || '').trim(),
-        };
-
-        const rawFormDetails = Array.isArray(selectedAttendeePass.formDetails)
-          ? selectedAttendeePass.formDetails
-          : [];
-
-        const dynamicFromMap = (!rawFormDetails.length && selectedAttendeePass.dynamicAnswers && typeof selectedAttendeePass.dynamicAnswers === 'object')
-          ? Object.entries(selectedAttendeePass.dynamicAnswers).map(([k, v], idx) => ({
-              fieldKey: k,
-              label: k
-                .replace(/[_-]+/g, ' ')
-                .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-                .replace(/\b\w/g, (c) => c.toUpperCase()),
-              fieldType: 'TEXT',
-              value: v,
-              displayOrder: idx + 1,
-            }))
-          : [];
-
-        const combinedDetails = [...(rawFormDetails.length ? rawFormDetails : dynamicFromMap)];
-        const seenLowerKeys = new Set(
-          combinedDetails
-            .map((item) => (item.fieldKey || '').trim().toLowerCase())
-            .filter(Boolean)
-        );
-
-        const appendIfMissing = (keys, label, value, fieldType = 'TEXT') => {
-          if (value === null || value === undefined) return;
-          const strVal = String(value).trim();
-          if (!strVal) return;
-          if (keys.some((k) => seenLowerKeys.has(k))) return;
-          combinedDetails.push({
-            fieldKey: keys[0],
-            label,
-            fieldType,
-            value: strVal,
-            displayOrder: combinedDetails.length + 1,
-          });
-          keys.forEach((k) => seenLowerKeys.add(k));
-        };
-
-        const collegeVal = selectedAttendeePass.attendeeCollege || selectedAttendeePass.collegeName;
-        appendIfMissing(['college', 'collegename', 'institution', 'institute'], 'College / Institution', collegeVal);
-        if (
-          selectedAttendeePass.attendeeOrganization &&
-          selectedAttendeePass.attendeeOrganization.trim() !== (collegeVal || '').trim()
-        ) {
-          appendIfMissing(['organization', 'organisation', 'company'], 'Organization / Company', selectedAttendeePass.attendeeOrganization);
-        }
-        appendIfMissing(['course', 'degree', 'program'], 'Course / Degree', selectedAttendeePass.attendeeCourse);
-        appendIfMissing(['yearsemester', 'year', 'semester'], 'Year / Semester', selectedAttendeePass.attendeeYearSemester);
-        appendIfMissing(['studentid', 'rollno', 'rollnumber'], 'Student ID / Roll No', selectedAttendeePass.attendeeStudentId);
-        appendIfMissing(['designation', 'title', 'role'], 'Designation / Title', selectedAttendeePass.attendeeDesignation);
-        appendIfMissing(['allottedto'], 'Allotted To', selectedAttendeePass.allottedTo);
-
-        const submittedExtraDetails = combinedDetails.filter((item) => {
-          const val = item?.value !== null && item?.value !== undefined ? String(item.value).trim() : '';
-          if (!val) return false;
-          const lk = (item.fieldKey || '').trim().toLowerCase();
-          if (contactLowerKeys.has(lk)) {
-            if ((lk === 'fullname' || lk === 'name' || lk === 'attendeename') && val === primaryValues.name) return false;
-            if ((lk === 'email' || lk === 'attendeeemail' || lk === 'emailaddress') && val.toLowerCase() === primaryValues.email) return false;
-            if ((lk === 'mobilenumber' || lk === 'mobile' || lk === 'phone' || lk === 'phonenumber' || lk === 'contactnumber') && val === primaryValues.mobile) return false;
-          }
-          return true;
-        });
-
-        const formatDetailValue = (item) => {
-          const val = String(item.value ?? '').trim();
-          if (item.fieldType === 'CHECKBOX') {
-            if (val.toLowerCase() === 'true') return 'Yes';
-            if (val.toLowerCase() === 'false') return 'No';
-          }
-          return val;
-        };
+        const submittedExtraDetails = getSubmittedAttendeeExtraDetails(selectedAttendeePass);
+        const formatDetailValue = formatAttendeeDetailValue;
 
         return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
@@ -4208,11 +4294,23 @@ const EventDetail = () => {
             </div>
 
             {/* Footer */}
-            <div className="px-5 pb-5">
+            <div className="px-5 pb-5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const currentPass = selectedAttendeePass;
+                  setSelectedAttendeePass(null);
+                  handleOpenPassWhatsApp(currentPass);
+                }}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition text-sm flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Send / Resend WhatsApp
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedAttendeePass(null)}
-                className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition text-sm"
+                className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition text-sm"
               >
                 Close
               </button>
@@ -4624,6 +4722,14 @@ const EventDetail = () => {
           </div>
         );
       })()}
+
+      {/* WHATSAPP SEND / RESEND MODAL */}
+      <WhatsAppSendModal
+        isOpen={!!whatsAppPassTarget}
+        onClose={() => setWhatsAppPassTarget(null)}
+        recipient={whatsAppPassTarget}
+        event={event}
+      />
     </div >
   );
 };

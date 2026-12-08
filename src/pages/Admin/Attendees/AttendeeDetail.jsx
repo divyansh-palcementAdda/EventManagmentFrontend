@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import attendeesService from '../../../Api-Services/attendeesService';
 import AttendeeModal from '../../../Components/Modals/Attendees/AttendeeModal';
+import WhatsAppSendModal from '../../../Components/Modals/whatsapp/WhatsAppSendModal';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ import {
   GraduationCap,
   Ticket,
   FileText,
+  MessageCircle,
 } from 'lucide-react';
 import { Button } from '../../../Components/reusable';
 import { usePermissions } from '../../../permissionContext/permissionContext.jsx';
@@ -36,6 +38,7 @@ const AttendeeDetail = () => {
   const [loading, setLoading] = useState(true);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [whatsAppModalOpen, setWhatsAppModalOpen] = useState(false);
 
   useEffect(() => {
     fetchAttendeeDetails();
@@ -153,6 +156,14 @@ const AttendeeDetail = () => {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => setWhatsAppModalOpen(true)}
+            variant="success"
+            className="flex items-center gap-2"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Send / Resend WhatsApp
+          </Button>
           {canUpdate('ATTENDEE') && (
             <Button
               onClick={handleEdit}
@@ -461,6 +472,30 @@ const AttendeeDetail = () => {
           </div>
         </div>
       )}
+
+      {/* WhatsApp Send / Resend Modal */}
+      <WhatsAppSendModal
+        isOpen={whatsAppModalOpen}
+        onClose={() => setWhatsAppModalOpen(false)}
+        recipient={{
+          attendeeId: attendee.id,
+          passId: attendee.linkedPass?.id || attendee.passId || null,
+          attendeeName: attendee.fullName || attendee.name || '',
+          attendeeEmail: attendee.email || '',
+          mobileNumber: attendee.mobileNumber || attendee.phone || attendee.whatsappNumber || '',
+          passNumber: attendee.linkedPass?.passNumber || attendee.passNumber || '',
+          rawToken: attendee.linkedPass?.rawToken || attendee.linkedPass?.passNumber || attendee.passNumber || '',
+          passStatus: attendee.linkedPass?.status || attendee.passStatus || '',
+          category: attendee.linkedPass?.category || attendee.passCategory || attendee.category || '',
+          sequenceNumber: attendee.linkedPass?.sequenceNumber ?? attendee.sequenceNumber ?? null,
+          validDays: attendee.linkedPass?.validDays || attendee.validDays || [],
+          eventName: attendee.event?.name || attendee.eventName || '',
+          eventVenue: attendee.event?.venue || '',
+          eventStartsAt: attendee.event?.startsAt || null,
+          eventEndsAt: attendee.event?.endsAt || null,
+        }}
+        event={attendee.event || null}
+      />
     </div>
   );
 };
