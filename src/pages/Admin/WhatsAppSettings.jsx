@@ -8,6 +8,7 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
+  AlertCircle,
   RefreshCw,
   Send,
   Sliders,
@@ -27,6 +28,7 @@ import {
 import toast from 'react-hot-toast';
 import whatsappService from '../../Api-Services/whatsappService';
 import { usePermissions } from '../../permissionContext/permissionContext.jsx';
+import WhatsAppCampaignHub from '../../Components/whatsapp/WhatsAppCampaignHub.jsx';
 
 const WhatsAppSettings = () => {
   const { hasPermission } = usePermissions();
@@ -34,6 +36,7 @@ const WhatsAppSettings = () => {
   const canTestWhatsApp = hasPermission('WHATSAPP', 'MANAGE') || hasPermission('WHATSAPP', 'SEND');
   const canRetryWhatsApp = hasPermission('WHATSAPP', 'RETRY') || hasPermission('WHATSAPP', 'MANAGE');
   const canResendWhatsApp = hasPermission('WHATSAPP', 'SEND') || hasPermission('WHATSAPP', 'RETRY');
+  const [activeHubTab, setActiveHubTab] = useState('settings');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);
@@ -89,6 +92,7 @@ const WhatsAppSettings = () => {
   const [certPage, setCertPage] = useState(0);
   const [certTotalPages, setCertTotalPages] = useState(0);
   const [resendingCertId, setResendingCertId] = useState(null);
+  const [checkingLogMsgId, setCheckingLogMsgId] = useState(null);
 
   const fetchCertificateJobs = useCallback(async (page = 0) => {
     setCertJobsLoading(true);
@@ -191,6 +195,27 @@ const WhatsAppSettings = () => {
       console.error('Failed to fetch message logs:', err);
     } finally {
       setLogsLoading(false);
+    }
+  };
+
+  const handleCheckLogStatus = async (providerMessageId) => {
+    if (!providerMessageId) return;
+    setCheckingLogMsgId(providerMessageId);
+    try {
+      const res = await whatsappService.inspectProviderMessageStatus(providerMessageId);
+      const data = res?.data || res;
+      if (data?.deliveryState === 'FAILED') {
+        toast.error(data.failureReason || 'Provider reported delivery failed');
+      } else if (data?.deliveryState === 'DELIVERED') {
+        toast.success('Provider confirmed DELIVERED');
+      } else {
+        toast.success(`Provider status: ${data?.providerStatus || data?.deliveryState || 'Checked'}`);
+      }
+      fetchLogs(logPage);
+    } catch (err) {
+      toast.error(err.message || 'Failed to inspect provider message status');
+    } finally {
+      setCheckingLogMsgId(null);
     }
   };
 
@@ -383,6 +408,39 @@ const WhatsAppSettings = () => {
           )}
         </div>
       </div>
+
+      {/* Section Navigation Tabs */}
+      <div className="bg-white border border-gray-200/80 rounded-2xl p-1.5 shadow-xs flex flex-wrap gap-1.5">
+        {[
+          { id: 'settings', label: 'Integration & Settings' },
+          { id: 'overview', label: 'Campaign Overview' },
+          { id: 'schedules', label: 'Automated Schedules' },
+          { id: 'templates', label: 'Template Configuration' },
+          { id: 'bulk', label: 'Bulk Message Sender' },
+          { id: 'test', label: 'Test Template' },
+          { id: 'deliveries', label: 'Delivery Logs & Failed' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveHubTab(tab.id)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+              activeHubTab === tab.id
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeHubTab !== 'settings' && (
+        <WhatsAppCampaignHub activeTab={activeHubTab} />
+      )}
+
+      {activeHubTab === 'settings' && (
+      <>
 
       {/* Provider Details & Master Integration Card */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -914,7 +972,8 @@ const WhatsAppSettings = () => {
               className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
             >
               <option value="ALL">All Statuses</option>
-              <option value="SENT">Sent / Delivered</option>
+              <option value="SENT">Accepted / Sent (Pending Delivery)</option>
+              <option value="DELIVERED">Delivered</option>
               <option value="UNKNOWN">Unknown (Timeout)</option>
               <option value="MANUAL_REVIEW">Manual Review</option>
               <option value="RETRY_WAIT">Retry Wait</option>
@@ -984,8 +1043,10 @@ const WhatsAppSettings = () => {
                     <td className="px-5 py-3">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          log.status === 'SENT' || log.status === 'DELIVERED'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          log.status === 'DELIVERED'
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : log.status === 'SENT'
+                            ? 'bg-sky-50 text-sky-700 border border-sky-200'
                             : log.status === 'UNKNOWN'
                             ? 'bg-purple-50 text-purple-700 border border-purple-200'
                             : log.status === 'MANUAL_REVIEW'
@@ -999,8 +1060,10 @@ const WhatsAppSettings = () => {
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            log.status === 'SENT' || log.status === 'DELIVERED'
+                            log.status === 'DELIVERED'
                               ? 'bg-emerald-500'
+                              : log.status === 'SENT'
+                              ? 'bg-sky-500'
                               : log.status === 'UNKNOWN'
                               ? 'bg-purple-500 animate-pulse'
                               : log.status === 'MANUAL_REVIEW'
@@ -1012,7 +1075,11 @@ const WhatsAppSettings = () => {
                               : 'bg-red-500'
                           }`}
                         />
-                        {log.status === 'UNKNOWN' ? 'UNKNOWN (Timeout)' : log.status}
+                        {log.status === 'UNKNOWN'
+                          ? 'UNKNOWN (Timeout)'
+                          : log.status === 'SENT'
+                          ? 'ACCEPTED (Pending)'
+                          : log.status}
                       </span>
                       {log.errorMessage && (
                         <span className="block text-[10px] text-red-600 mt-0.5 max-w-xs truncate" title={log.errorMessage}>
@@ -1024,19 +1091,33 @@ const WhatsAppSettings = () => {
                       {log.providerMessageId || '—'}
                     </td>
                     <td className="px-5 py-3 text-right">
-                      {canResendWhatsApp && (log.status === 'UNKNOWN' || log.status === 'MANUAL_REVIEW' || log.status === 'FAILED') ? (
-                        <button
-                          type="button"
-                          onClick={() => setResendModalItem(log)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors shadow-sm"
-                          title="Authorized manual resend with duplicate acknowledgment"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Resend
-                        </button>
-                      ) : (
-                        <span className="text-gray-400 text-[11px]">—</span>
-                      )}
+                      <div className="inline-flex items-center gap-1.5">
+                        {log.providerMessageId && (
+                          <button
+                            type="button"
+                            disabled={checkingLogMsgId === log.providerMessageId}
+                            onClick={() => handleCheckLogStatus(log.providerMessageId)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors shadow-sm"
+                            title="Inspect Botsense/Meta delivery status without resending"
+                          >
+                            <RefreshCw className={`w-3 h-3 ${checkingLogMsgId === log.providerMessageId ? 'animate-spin' : ''}`} />
+                            Status
+                          </button>
+                        )}
+                        {canResendWhatsApp && (log.status === 'UNKNOWN' || log.status === 'MANUAL_REVIEW' || log.status === 'FAILED') ? (
+                          <button
+                            type="button"
+                            onClick={() => setResendModalItem(log)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors shadow-sm"
+                            title="Authorized manual resend with duplicate acknowledgment"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            Resend
+                          </button>
+                        ) : !log.providerMessageId ? (
+                          <span className="text-gray-400 text-[11px]">—</span>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -1336,6 +1417,9 @@ const WhatsAppSettings = () => {
           </div>
         )}
       </div>
+
+      </>
+      )}
 
       {/* Manual Resend Confirmation Modal */}
       {resendModalItem && (

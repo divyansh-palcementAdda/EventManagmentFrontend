@@ -168,6 +168,166 @@ export const whatsappService = {
       throw error.response?.data || error;
     }
   },
+
+  // === CAMPAIGN SCHEDULER, BULK SENDER, TEMPLATE CONFIG & TESTING ===
+
+  getCampaignOverview: async (eventId = null) => {
+    try {
+      const params = eventId ? { eventId } : {};
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_OVERVIEW, { params });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  getCampaignTemplates: async () => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_TEMPLATES);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  updateCampaignTemplateConfig: async (id, payload) => {
+    try {
+      const response = await axiosInstance.put(API_ROUTES.WHATSAPP.CAMPAIGN_TEMPLATE_UPDATE(id), payload);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  getEventSchedules: async (eventId) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_SCHEDULES(eventId));
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  updateEventSchedule: async (eventId, payload) => {
+    try {
+      const response = await axiosInstance.put(API_ROUTES.WHATSAPP.CAMPAIGN_SCHEDULES(eventId), payload);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  evaluateEventSchedule: async (eventId, scheduleId) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_SCHEDULE_EVALUATE(eventId, scheduleId));
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  previewBulkRecipients: async (filter, page = 0, size = 15) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_BULK_PREVIEW, filter, {
+        params: { page, size },
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  startBulkCampaign: async (payload) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_BULK_START, payload);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  listCampaigns: async (params = {}) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGNS_LIST, { params });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  retryFailedCampaign: async (campaignId) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_RETRY_FAILED(campaignId));
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  exportCampaignCsv: async (campaignId) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_EXPORT(campaignId), {
+        responseType: 'blob',
+      });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  listCampaignDeliveries: async (params = {}) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_DELIVERIES, { params });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  reconcileCampaignDelivery: async (deliveryId) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_DELIVERY_RECONCILE(deliveryId));
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  inspectProviderMessageStatus: async (providerMessageId) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_MESSAGE_STATUS(providerMessageId));
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  previewTemplateTest: async (payload) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_TEMPLATE_TEST_PREVIEW, payload);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  sendTemplateTest: async (payload) => {
+    try {
+      const response = await axiosInstance.post(API_ROUTES.WHATSAPP.CAMPAIGN_TEMPLATE_TEST_SEND, payload);
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
+
+  getCampaignAuditLogs: async (params = {}) => {
+    try {
+      const response = await axiosInstance.get(API_ROUTES.WHATSAPP.CAMPAIGN_AUDIT_LOGS, { params });
+      return response.data;
+    } catch (error) {
+      throw error.response?.data || error;
+    }
+  },
 };
 
 export default whatsappService;
