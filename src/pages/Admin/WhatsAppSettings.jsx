@@ -136,10 +136,7 @@ const WhatsAppSettings = () => {
           eventReminderTemplateLanguage: data.eventReminderTemplateLanguage || data.reminderTemplateLanguage || 'en',
           reminderTemplateName: data.eventReminderTemplateName || data.reminderTemplateName || 'reminder_rcf',
           reminderTemplateLanguage: data.eventReminderTemplateLanguage || data.reminderTemplateLanguage || 'en',
-          certificateTemplateName:
-            data.certificateTemplateName && data.certificateTemplateName !== 'rcf_certificate_01'
-              ? data.certificateTemplateName
-              : 'rcf_checkin_certificate_0812',
+          certificateTemplateName: data.certificateTemplateName || 'rcf_checkin_certificate_0812',
           certificateTemplateLanguage: data.certificateTemplateLanguage || 'en',
           certificateDelayMinutes:
             typeof data.certificateDelayMinutes === 'number' && data.certificateDelayMinutes >= 0
@@ -716,8 +713,8 @@ const WhatsAppSettings = () => {
                     <h3 className="font-bold text-sm text-gray-900">Participation Certificates</h3>
                     <span className="text-[10px] text-gray-400 font-medium">
                       {Number(settings.certificateDelayMinutes ?? 60) === 0
-                        ? 'Immediate Post-Check-In PDF'
-                        : `${settings.certificateDelayMinutes ?? 60}m Post-Check-In PDF`}
+                        ? 'Immediate Email PDF + WhatsApp Image'
+                        : `${settings.certificateDelayMinutes ?? 60}m Post-Check-In Email PDF + WA Image`}
                     </span>
                   </div>
                 </div>
@@ -738,7 +735,7 @@ const WhatsAppSettings = () => {
               </div>
 
               <p className="text-xs text-gray-500 leading-relaxed">
-                Automatically generates personalized certificate PDFs and delivers them via Email and WhatsApp{' '}
+                Automatically generates personalized certificates and delivers the PDF via Email and the certificate image via WhatsApp{' '}
                 {Number(settings.certificateDelayMinutes ?? 60) === 0
                   ? 'immediately'
                   : `${settings.certificateDelayMinutes ?? 60} minute${Number(settings.certificateDelayMinutes ?? 60) === 1 ? '' : 's'}`}{' '}
@@ -765,41 +762,52 @@ const WhatsAppSettings = () => {
                 </div>
                 <select
                   value={settings.certificateTemplateName || 'rcf_checkin_certificate_0812'}
-                  onChange={(e) => setSettings({ ...settings, certificateTemplateName: e.target.value })}
+                  onChange={(e) => {
+                    const selectedName = e.target.value;
+                    const matchedTpl = templates.find((t) => t.name === selectedName);
+                    setSettings({
+                      ...settings,
+                      certificateTemplateName: selectedName,
+                      certificateTemplateLanguage: matchedTpl?.language || settings.certificateTemplateLanguage || 'en',
+                    });
+                  }}
                   className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 >
                   {(() => {
-                    const isDocTpl = (t) => {
+                    const isImageTpl = (t) => {
                       const direct = String(t.header_type || t.headerType || '').toUpperCase();
-                      if (direct === 'DOCUMENT') return true;
+                      if (direct === 'IMAGE' || direct === 'MEDIA') return true;
                       const tt = String(t.template_type || t.templateType || '').toUpperCase();
-                      if (tt === 'DOCUMENT') return true;
+                      if (tt === 'IMAGE' || tt === 'MEDIA') return true;
                       const comps = Array.isArray(t.components) ? t.components : [];
                       return comps.some(
                         (c) =>
                           String(c.type || '').toUpperCase() === 'HEADER' &&
-                          String(c.format || c.header_type || c.headerType || c.media_type || '').toUpperCase() ===
-                            'DOCUMENT'
+                          (String(c.format || c.header_type || c.headerType || c.media_type || '').toUpperCase() ===
+                            'IMAGE' ||
+                            Boolean(c.example?.header_handle))
                       );
                     };
-                    const docTemplates = templates.filter(isDocTpl);
+                    const imageTemplates = templates.filter(
+                      (t) => isImageTpl(t) && String(t.category || '').toUpperCase() !== 'AUTHENTICATION'
+                    );
                     const otherTemplates = templates.filter(
                       (t) =>
-                        !isDocTpl(t) &&
+                        !isImageTpl(t) &&
                         String(t.category || '').toUpperCase() !== 'AUTHENTICATION' &&
                         t.name !== 'rcf_checkin_certificate_0812'
                     );
-                    const hasDefaultInList = docTemplates.some((t) => t.name === 'rcf_checkin_certificate_0812');
+                    const hasDefaultInList = imageTemplates.some((t) => t.name === 'rcf_checkin_certificate_0812');
                     return (
                       <>
                         {!hasDefaultInList && (
                           <option value="rcf_checkin_certificate_0812">
-                            rcf_checkin_certificate_0812 (DOCUMENT • 3 vars)
+                            rcf_checkin_certificate_0812 (IMAGE • 3 vars)
                           </option>
                         )}
-                        {docTemplates.map((t) => (
+                        {imageTemplates.map((t) => (
                           <option key={t.id || t.name} value={t.name}>
-                            {t.name} ({t.language || 'en'}) • DOCUMENT
+                            {t.name} ({t.language || 'en'}) • IMAGE
                           </option>
                         ))}
                         {otherTemplates.length > 0 && (
@@ -816,7 +824,7 @@ const WhatsAppSettings = () => {
                   })()}
                 </select>
                 <p className="text-[10px] text-gray-400">
-                  Requires an APPROVED Botsense DOCUMENT template for WhatsApp; Email certificate delivery & delay work regardless.
+                  Requires an APPROVED Botsense IMAGE template for WhatsApp certificate image delivery; Email PDF delivery &amp; delay work regardless.
                 </p>
               </div>
             </div>
