@@ -10,6 +10,7 @@ const Input = ({
   required = false,
   className = '',
   icon: Icon,
+  rightElement,
   error,
   helperText,
   disabled = false,
@@ -43,11 +44,16 @@ const Input = ({
             error
               ? 'border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-2 focus:ring-red-200'
               : 'border-gray-300 bg-white text-gray-900 focus:border-purple-600 focus:ring-2 focus:ring-purple-100 hover:border-gray-400'
-          } ${Icon ? 'pl-10' : 'px-3.5'} py-2.5 shadow-sm placeholder:text-gray-400 disabled:bg-gray-100 disabled:cursor-not-allowed ${className}`}
+          } ${Icon ? 'pl-10' : 'pl-3.5'} ${rightElement ? 'pr-10' : 'pr-3.5'} py-2.5 shadow-sm placeholder:text-gray-400 disabled:bg-gray-100 disabled:cursor-not-allowed ${className}`}
           placeholder={placeholder}
           required={required}
           {...props}
         />
+        {rightElement && (
+          <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+            {rightElement}
+          </div>
+        )}
       </div>
       {error && (
         <p id={`${id}-error`} className="mt-1 text-xs text-red-600 font-medium flex items-center gap-1">

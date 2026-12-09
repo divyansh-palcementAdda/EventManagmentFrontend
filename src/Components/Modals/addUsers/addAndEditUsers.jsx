@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Input, Button } from '../../../Components/reusable';
-import { X, User, Mail, Phone, Shield, CheckCircle, Save, XCircle, Lock } from 'lucide-react';
+import { X, User, Mail, Phone, Shield, CheckCircle, Save, XCircle, Lock, Eye, EyeOff } from 'lucide-react';
 import roleService from '../../../Api-Services/roleService';
 import useScrollLock from '../../../hooks/useScrollLock';
 
@@ -17,6 +17,7 @@ const AddAndEditUsers = ({ isOpen, onClose, user, onSave, loading }) => {
   const [availableRoles, setAvailableRoles] = useState([]);
   const [loadingRoles, setLoadingRoles] = useState(false);
   const [errors, setErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -41,6 +42,7 @@ const AddAndEditUsers = ({ isOpen, onClose, user, onSave, loading }) => {
         });
       }
       setErrors({});
+      setShowPassword(false);
     }
   }, [isOpen, user]);
 
@@ -160,13 +162,23 @@ const AddAndEditUsers = ({ isOpen, onClose, user, onSave, loading }) => {
               label="Temporary / Initial Password"
               id="password"
               name="password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               value={formData.password}
               onChange={handleChange}
               error={errors.password}
               required
               icon={Lock}
               placeholder="At least 8 characters"
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="text-gray-400 hover:text-gray-600 focus:outline-none"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              }
             />
           )}
 
@@ -174,7 +186,8 @@ const AddAndEditUsers = ({ isOpen, onClose, user, onSave, loading }) => {
             label="Mobile Number (Optional)"
             id="mobileNumber"
             name="mobileNumber"
-            value={formData.mobileNumber}
+            type="tel"
+            value={formData.mobileNumber ?? ''}
             onChange={handleChange}
             error={errors.mobileNumber}
             icon={Phone}

@@ -259,6 +259,8 @@ const CheckinScan = ({ eventId: propEventId }) => {
   const activeOperationKeyRef = useRef(null);
   const browserReaderRef = useRef(null);
   const controlsRef = useRef(null);
+  const scannerSessionRef = useRef(0);
+  const recentlyScannedCooldownRef = useRef({ token: null, until: 0 });
   const videoRef = useRef(null);
   const abortControllerRef = useRef(null);
 
@@ -505,13 +507,11 @@ const CheckinScan = ({ eventId: propEventId }) => {
 
   // Stop scanner safely
   const stopScanner = useCallback(() => {
+    scannerSessionRef.current += 1;
     try {
       if (controlsRef.current) {
         controlsRef.current.stop();
         controlsRef.current = null;
-      }
-      if (browserReaderRef.current) {
-        browserReaderRef.current.reset();
       }
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject;
@@ -859,15 +859,28 @@ const CheckinScan = ({ eventId: propEventId }) => {
     }
 
     try {
+      stopScanner();
+      const sessionId = ++scannerSessionRef.current;
       setIsScanning(true);
 
-      if (!browserReaderRef.current) {
-        browserReaderRef.current = new BrowserMultiFormatReader();
-      }
+      browserReaderRef.current = new BrowserMultiFormatReader();
 
       const videoDevices = await BrowserMultiFormatReader.listVideoInputDevices();
+      if (scannerSessionRef.current !== sessionId) return;
+
       if (!videoDevices || videoDevices.length === 0) {
         setCameraError('No camera found on this device.');
+        setIsScanning(false);
+        return;
+      }
+
+      if (!videoRef.current) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (scannerSessionRef.current !== sessionId) return;
+      }
+
+      if (!videoRef.current) {
+        setCameraError('Camera preview element is not ready.');
         setIsScanning(false);
         return;
       }
@@ -883,37 +896,64 @@ const CheckinScan = ({ eventId: propEventId }) => {
         selectedDeviceId = backCamera.deviceId;
       }
 
-      browserReaderRef.current
-        .decodeFromVideoDevice(selectedDeviceId, videoRef.current, (result) => {
+      const controls = await browserReaderRef.current.decodeFromVideoDevice(
+        selectedDeviceId,
+        videoRef.current,
+        (result) => {
           if (!result || !result.text) return;
-          if (isLockedRef.current || scanStateRef.current !== SCAN_STATES.IDLE) {
+          if (
+            scannerSessionRef.current !== sessionId ||
+            isLockedRef.current ||
+            scanStateRef.current !== SCAN_STATES.IDLE
+          ) {
             return;
           }
 
           const rawText = result.text.trim();
           if (!rawText) return;
 
+          const parsedToken = parseQrPayload(rawText);
+          const cooldown = recentlyScannedCooldownRef.current;
+          if (cooldown.token && parsedToken && cooldown.token === parsedToken && Date.now() < cooldown.until) {
+            return;
+          }
+
           isLockedRef.current = true;
           setMachineState(SCAN_STATES.PROCESSING);
-          lastScannedPayloadRef.current = parseQrPayload(rawText);
+          lastScannedPayloadRef.current = parsedToken;
 
           stopScanner();
           processPassVerification(rawText);
-        })
-        .catch((err) => {
-          console.error('Camera stream error:', err);
-          setCameraError('Unable to access camera. Please verify permissions.');
-          setIsScanning(false);
-        });
+        }
+      );
+
+      if (scannerSessionRef.current !== sessionId) {
+        controls?.stop();
+        return;
+      }
+      controlsRef.current = controls;
     } catch (err) {
       console.error('Scanner init error:', err);
-      setCameraError('Camera initialization failed.');
+      setCameraError('Unable to access camera. Please verify permissions.');
       setIsScanning(false);
     }
   };
 
   // Reset scanner to scan next pass
   const handleResetScanner = () => {
+    if (
+      (scanStateRef.current === SCAN_STATES.SUCCESS ||
+        scanStateRef.current === SCAN_STATES.OFFLINE_QUEUED) &&
+      lastScannedPayloadRef.current
+    ) {
+      recentlyScannedCooldownRef.current = {
+        token: lastScannedPayloadRef.current,
+        until: Date.now() + 2500,
+      };
+    } else {
+      recentlyScannedCooldownRef.current = { token: null, until: 0 };
+    }
+
     isLockedRef.current = false;
     lastScannedPayloadRef.current = null;
     activeOperationKeyRef.current = null;
