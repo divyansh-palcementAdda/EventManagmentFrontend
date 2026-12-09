@@ -261,6 +261,7 @@ const CheckinScan = ({ eventId: propEventId }) => {
   const controlsRef = useRef(null);
   const scannerSessionRef = useRef(0);
   const recentlyScannedCooldownRef = useRef({ token: null, until: 0 });
+  const scanReadyAtRef = useRef(0);
   const videoRef = useRef(null);
   const abortControllerRef = useRef(null);
 
@@ -896,6 +897,8 @@ const CheckinScan = ({ eventId: propEventId }) => {
         selectedDeviceId = backCamera.deviceId;
       }
 
+      scanReadyAtRef.current = Date.now() + 900;
+
       const controls = await browserReaderRef.current.decodeFromVideoDevice(
         selectedDeviceId,
         videoRef.current,
@@ -904,7 +907,8 @@ const CheckinScan = ({ eventId: propEventId }) => {
           if (
             scannerSessionRef.current !== sessionId ||
             isLockedRef.current ||
-            scanStateRef.current !== SCAN_STATES.IDLE
+            scanStateRef.current !== SCAN_STATES.IDLE ||
+            Date.now() < scanReadyAtRef.current
           ) {
             return;
           }
