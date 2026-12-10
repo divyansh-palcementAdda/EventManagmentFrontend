@@ -54,7 +54,7 @@ const Sidebar = ({ isOpen, onClose }) => {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: '#6366f1', route: '/dashboard', permission: null },
     { id: 'events', label: 'Events', icon: Calendar, color: '#10b981', route: '/admin/events', permission: 'EVENT' },
-    { id: 'categories', label: 'Pass Categories', icon: Tags, color: '#8b5cf6', route: '/admin/categories', permission: 'PASS_CATEGORY' },
+    { id: 'categories', label: 'Pass Categories', icon: Tags, color: '#8b5cf6', route: '/admin/categories', permission: 'PASS_CATEGORY_VIEW' },
     { id: 'checkin', label: 'Gate Scanner', icon: QrCode, color: '#ec4899', route: '/admin/checkin', permission: 'CHECKIN', action: 'SCAN' },
     { id: 'walkin', label: 'Walk-In Admission', icon: UserPlus, color: '#f59e0b', route: '/admin/walkin', permission: 'WALKIN', action: 'REGISTER' },
     { id: 'attendees', label: 'Attendees', icon: Users, color: '#3b82f6', route: '/admin/attendees', permission: 'ATTENDEE' },
