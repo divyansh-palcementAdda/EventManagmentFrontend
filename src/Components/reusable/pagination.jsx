@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 
 const Pagination = ({
   currentPage,
@@ -9,8 +9,26 @@ const Pagination = ({
   pageSize = 20,
   onPageSizeChange,
   pageSizes = [10, 20, 50, 100],
-  itemName = 'items'
+  itemName = 'items',
+  showJumpTo = true
 }) => {
+  const [jumpPage, setJumpPage] = useState('');
+
+  useEffect(() => {
+    setJumpPage('');
+  }, [currentPage]);
+
+  const handleJumpSubmit = (e) => {
+    e.preventDefault();
+    if (!totalPages || totalPages < 1) return;
+    const parsed = parseInt(jumpPage, 10);
+    if (Number.isNaN(parsed)) return;
+    const targetPage = Math.min(Math.max(1, parsed), totalPages);
+    if (targetPage !== currentPage) {
+      onPageChange(targetPage);
+    }
+    setJumpPage('');
+  };
   const getPageNumbers = () => {
     const pages = [];
     const maxVisible = 5;
@@ -43,7 +61,7 @@ const Pagination = ({
   const endItem = Math.min(currentPage * pageSize, totalElements);
 
   return (
-    <div className={`flex items-center justify-between gap-4 ${className}`}>
+    <div className={`flex flex-wrap items-center justify-between gap-4 ${className}`}>
       <div className="flex items-center gap-4">
         <span className="text-xs sm:text-sm text-gray-600">
           {totalElements > 0 ? (
@@ -74,10 +92,10 @@ const Pagination = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage === 1}
+          disabled={currentPage <= 1}
           className="px-3 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-gray-300 disabled:hover:text-gray-700 transition-all duration-200 text-xs font-semibold shadow-sm"
         >
           Previous
@@ -98,11 +116,34 @@ const Pagination = ({
         ))}
         <button
           onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage === totalPages}
+          disabled={currentPage >= totalPages}
           className="px-3 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-purple-50 hover:border-purple-300 hover:text-purple-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-gray-300 disabled:hover:text-gray-700 transition-all duration-200 text-xs font-semibold shadow-sm"
         >
           Next
         </button>
+
+        {showJumpTo && totalPages > 1 && (
+          <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 ml-2 pl-2 border-l border-gray-200">
+            <span className="text-xs text-gray-500 whitespace-nowrap">Go to</span>
+            <input
+              type="number"
+              min={1}
+              max={totalPages}
+              value={jumpPage}
+              onChange={(e) => setJumpPage(e.target.value)}
+              placeholder={`1-${totalPages}`}
+              aria-label="Jump to page"
+              className="w-16 px-2 py-1.5 bg-white border border-gray-300 rounded-lg text-xs text-center font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+            />
+            <button
+              type="submit"
+              disabled={!jumpPage.trim()}
+              className="px-2.5 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 text-xs font-semibold shadow-sm"
+            >
+              Go
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

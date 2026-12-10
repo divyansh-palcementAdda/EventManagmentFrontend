@@ -422,6 +422,7 @@ const PassCategories = () => {
             totalPages={totalPages}
             onPageChange={setCurrentPage}
             totalElements={filteredCategories.length}
+            pageSize={ITEMS_PER_PAGE}
           />
         </div>
       )}

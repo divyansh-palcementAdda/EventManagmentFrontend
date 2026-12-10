@@ -58,6 +58,7 @@ const Attendees = () => {
   };
 
   const handlePageChange = (page) => {
+    if (page < 1 || (totalPages > 0 && page > totalPages) || page === currentPage) return;
     setCurrentPage(page);
   };
 
@@ -248,6 +249,7 @@ const Attendees = () => {
           columns={columns}
           data={attendees}
           enablePagination={true}
+          useBackendPagination={true}
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={handlePageChange}

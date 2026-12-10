@@ -367,6 +367,7 @@ const AllUsers = () => {
             currentPage={currentPage}
             totalPages={totalPages}
             totalElements={totalElements}
+            itemsPerPage={itemsPerPage}
             onPageChange={setCurrentPage}
             emptyMessage="No system users found matching current criteria"
           />

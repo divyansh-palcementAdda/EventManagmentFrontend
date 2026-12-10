@@ -612,6 +612,7 @@ const Attendees = () => {
             currentPage={currentPage}
             totalPages={totalPages}
             totalElements={totalElements}
+            itemsPerPage={itemsPerPage}
             onPageChange={setCurrentPage}
             emptyMessage="No attendees found matching current criteria"
           />

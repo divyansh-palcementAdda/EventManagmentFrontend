@@ -52,6 +52,7 @@ const Table = ({ columns, data, onRowClick, className = '', enablePagination = f
             totalPages={totalPages}
             onPageChange={onPageChange}
             totalElements={totalElements}
+            pageSize={itemsPerPage}
           />
         </div>
       )}
